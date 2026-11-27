@@ -575,7 +575,7 @@ Memories are automatically generated during conversations and help the colonist 
   <EchoColony.OllamaDisableThinkingTooltip>Adds 'think: false' to Ollama requests. Faster responses but may reduce reasoning quality.</EchoColony.OllamaDisableThinkingTooltip>
   <EchoColony.OpenRouterSettings>OpenRouter Settings:</EchoColony.OpenRouterSettings>
   <EchoColony.CustomProviderSettings>Custom Provider Settings (OpenAI-compatible):</EchoColony.CustomProviderSettings>
-  <EchoColony.CustomProviderWorksWith>Works with: LMStudio (server mode), Ollama (OpenAI compat), Groq, Together AI, Mistral, and any /v1/chat/completions endpoint.</EchoColony.CustomProviderWorksWith>
+  <EchoColony.CustomProviderWorksWith>Works with: LMStudio (server mode), Ollama (OpenAI compat), Groq, Together AI, Mistral, DeepSeek, and any /v1/chat/completions endpoint.</EchoColony.CustomProviderWorksWith>
   <EchoColony.CustomEndpoint>Endpoint URL:</EchoColony.CustomEndpoint>
   <EchoColony.CustomApiKey>API Key (leave empty if not required — e.g. local servers):</EchoColony.CustomApiKey>
   <EchoColony.CustomModelName>Model name (leave empty to use server default):</EchoColony.CustomModelName>

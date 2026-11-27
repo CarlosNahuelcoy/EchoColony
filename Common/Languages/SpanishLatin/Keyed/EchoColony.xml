@@ -563,7 +563,7 @@ Las memorias se generan automáticamente durante las conversaciones y ayudan al 
   <EchoColony.OllamaDisableThinkingTooltip>Agrega 'think: false' a las peticiones a Ollama. Respuestas más rápidas, pero el razonamiento puede ser peor.</EchoColony.OllamaDisableThinkingTooltip>
   <EchoColony.OpenRouterSettings>Ajustes de OpenRouter:</EchoColony.OpenRouterSettings>
   <EchoColony.CustomProviderSettings>Ajustes del proveedor personalizado (compatible con OpenAI):</EchoColony.CustomProviderSettings>
-  <EchoColony.CustomProviderWorksWith>Funciona con: LMStudio (modo servidor), Ollama (compatibilidad OpenAI), Groq, Together AI, Mistral y cualquier endpoint /v1/chat/completions.</EchoColony.CustomProviderWorksWith>
+  <EchoColony.CustomProviderWorksWith>Funciona con: LMStudio (modo servidor), Ollama (compatibilidad OpenAI), Groq, Together AI, Mistral, DeepSeek y cualquier endpoint /v1/chat/completions.</EchoColony.CustomProviderWorksWith>
   <EchoColony.CustomEndpoint>URL del endpoint:</EchoColony.CustomEndpoint>
   <EchoColony.CustomApiKey>Clave de API (déjala vacía si no hace falta, p. ej. en servidores locales):</EchoColony.CustomApiKey>
   <EchoColony.CustomModelName>Nombre del modelo (déjalo vacío para usar el del servidor):</EchoColony.CustomModelName>
