@@ -305,6 +305,7 @@ namespace EchoColony
                     case ModelSource.Player2:
                     case ModelSource.OpenRouter:
                     case ModelSource.Gemini:
+                    case ModelSource.Custom:
                         return true;
                     default:
                         return false;
