@@ -175,6 +175,9 @@ namespace EchoColony.Conversations
                 case ModelSource.OpenRouter:
                     yield return GeminiAPI.SendRequestToOpenRouter(prompt, onResponse);
                     break;
+                case ModelSource.Custom:
+                    yield return GeminiAPI.SendRequestToCustomProvider(prompt, onResponse);
+                    break;
                 case ModelSource.Gemini:
                 default:
                     yield return GeminiAPI.SendRequestToGemini(prompt, onResponse);

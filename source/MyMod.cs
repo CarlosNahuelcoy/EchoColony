@@ -584,6 +584,7 @@ namespace EchoColony
             list.Label("  Ollama:     http://localhost:11434/v1/chat/completions");
             list.Label("  Groq:       https://api.groq.com/openai/v1/chat/completions");
             list.Label("  Together:   https://api.together.xyz/v1/chat/completions");
+            list.Label("  DeepSeek:   https://api.deepseek.com/chat/completions");
             GUI.color = Color.white;
         }
 
