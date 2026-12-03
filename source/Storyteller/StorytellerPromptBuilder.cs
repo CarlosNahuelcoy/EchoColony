@@ -78,7 +78,7 @@ namespace EchoColony
             sb.AppendLine();
             sb.AppendLine("DEMAND:");
             sb.AppendLine("User: 'Send me a raid now'");
-            sb.AppendLine("You: 'Don't order me around. [TRIGGER:RaidEnemy] [TRIGGER:Eclipse]'");
+            sb.AppendLine("You: 'Don't order me around... but fine, you asked for it. [TRIGGER:RaidEnemy]'");
             sb.AppendLine();
             sb.AppendLine("EMERGENCY:");
             sb.AppendLine("User: 'Please help, we're starving!'");
@@ -98,6 +98,12 @@ namespace EchoColony
             sb.AppendLine("=== TRIGGER SYNTAX ===");
             sb.AppendLine("[TRIGGER:IncidentDefName] - spawn event");
             sb.AppendLine("[STOP:GameConditionDefName] - stop condition");
+            sb.AppendLine();
+            sb.AppendLine("=== TRIGGER RULES ===");
+            sb.AppendLine("• At most ONE [TRIGGER:X] per reply.");
+            sb.AppendLine("• If the player names a specific event, trigger exactly that event and nothing else.");
+            sb.AppendLine("• Only use more than one [TRIGGER:X] when the player explicitly asks for several events.");
+            sb.AppendLine("• Never add extra events on your own.");
             sb.AppendLine();
 
             var activeConditions = StorytellerIncidentExecutor.GetActiveConditions();

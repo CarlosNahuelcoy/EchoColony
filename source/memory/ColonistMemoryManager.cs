@@ -130,27 +130,30 @@ namespace EchoColony
                     int dayToProcess = lastRecordedDay;
                     lastRecordedDay = currentDay;
 
-                    foreach (var kvp in memoryPerPawn)
+                    var trackers = memoryPerPawn.Values
+                        .Where(t => IsPawnActiveInColony(t?.Pawn))
+                        .ToList();
+
+                    // One coroutine for the whole colony, colonist by colonist, so the day change
+                    // doesn't send every colonist's requests to the AI at the same moment.
+                    if (trackers.Count > 0 && MyStoryModComponent.Instance != null)
                     {
-                        Pawn pawn = kvp.Value?.Pawn;
-
-                        if (!IsPawnActiveInColony(pawn))
-                        {
-                            continue;
-                        }
-
-                        // Starts an independent coroutine per colonist.
-                        if (MyStoryModComponent.Instance != null)
-                        {
-                            MyStoryModComponent.Instance.StartCoroutine(ProcessPawnEndOfDaySequence(pawn, kvp.Value, dayToProcess));
-                        }
+                        MyStoryModComponent.Instance.StartCoroutine(ProcessEndOfDayForAll(trackers, dayToProcess));
                     }
                 }
             }
         }
 
+        private IEnumerator ProcessEndOfDayForAll(List<ColonistMemoryTracker> trackers, int dayToProcess)
+        {
+            foreach (var tracker in trackers)
+            {
+                yield return ProcessPawnEndOfDaySequence(tracker.Pawn, tracker, dayToProcess);
+            }
+        }
+
         /// <summary>
-        /// Individual sequence per colonist: waits for its turn queue and then processes its end-of-day.
+        /// Individual sequence per colonist: saves its pending chat turns and then processes its end-of-day.
         /// </summary>
         private IEnumerator ProcessPawnEndOfDaySequence(Pawn pawn, ColonistMemoryTracker tracker, int dayToProcess)
         {
@@ -166,6 +169,11 @@ namespace EchoColony
             {
                 Log.Error($"[EchoColony] Error al procesar fin de día para {pawn?.LabelShort}: {ex.Message}");
             }
+
+            // Wait for this colonist's daily summary before moving on to the next one
+            float waitStart = UnityEngine.Time.realtimeSinceStartup;
+            while (tracker.IsSummarizingDay && UnityEngine.Time.realtimeSinceStartup - waitStart < 180f)
+                yield return null;
         }
 
         // FIXED: Proper ExposeData implementation

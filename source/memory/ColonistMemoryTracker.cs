@@ -16,6 +16,9 @@ namespace EchoColony
         public Pawn Pawn => this.pawn;
         private List<RawInteraction> currentDayInteractions = new List<RawInteraction>(); //*furel - new memory system* New component, currentDayInteraction has to stack just one day of memories.
 
+        /// <summary>True while the daily summary request is waiting for the AI (not saved).</summary>
+        public bool IsSummarizingDay { get; private set; }
+
         // Constructor without parameters (required for RimWorld serialization)
         public ColonistMemoryTracker()
         {
@@ -163,6 +166,7 @@ namespace EchoColony
 
             System.Action<string> summaryCallback = (aiSummary) =>
             {
+                IsSummarizingDay = false;
 
                 if (!string.IsNullOrWhiteSpace(aiSummary) && !ColonistMemoryHelper.IsApiError(aiSummary))
                 {
@@ -183,10 +187,12 @@ namespace EchoColony
 
             try
             {
+                IsSummarizingDay = true;
                 GenerateOptimizedMemory(promptText, $"DAILY_SUMMARY_{GeminiAPI.CleanNameForFileName(pawn?.LabelShort)}", summaryCallback);
             }
             catch (Exception ex)
             {
+                IsSummarizingDay = false;
                 Log.Error($"[EchoColony] Error generating daily summary via AI: {ex.Message}");
                 memories[day] = $"[{dateHeader}]\n{rawInteractions}";
             }
