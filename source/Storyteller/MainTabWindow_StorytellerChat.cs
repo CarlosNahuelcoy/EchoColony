@@ -34,6 +34,7 @@ namespace EchoColony
         private Vector2 scrollPos = Vector2.zero;
         private readonly ChatHeightCache heightCache = new ChatHeightCache();
         private string input = "";
+        private string lastUserMessage = "";
         private Storyteller currentStoryteller;
         private string storytellerDefName => currentStoryteller?.def?.defName ?? "Unknown";
         
@@ -204,8 +205,11 @@ namespace EchoColony
             Rect inputRect = new Rect(0, inRect.height - 60f, inRect.width - 110f, 50f);
             GUI.SetNextControlName("StorytellerInput");
             
-            if (editingIndex == -1 && !waitingForResponse && 
-                (sendRequestedViaEnter || (Event.current.type == EventType.Layout && input.NullOrEmpty())))
+            // Only while this window is on top: otherwise it steals the keyboard focus every frame
+            // from the "Customize" prompt editor opened over it, and nothing can be typed there.
+            if (editingIndex == -1 && !waitingForResponse &&
+                (sendRequestedViaEnter || (Event.current.type == EventType.Layout && input.NullOrEmpty())) &&
+                Find.WindowStack.Windows.LastOrDefault() == this)
             {
                 GUI.FocusControl("StorytellerInput");
             }
@@ -415,7 +419,8 @@ namespace EchoColony
                 
             string userMessage = input.Trim();
             input = "";
-            
+            lastUserMessage = userMessage;
+
             AddUserMessage(userMessage);
             
             // Try as command first
@@ -647,12 +652,20 @@ namespace EchoColony
             AddStorytellerMessage(cleanResponse);
             messageHistory.Add(new GeminiMessage("model", cleanResponse));
             
-            // Execute found incidents
-            foreach (System.Text.RegularExpressions.Match match in triggerMatches)
-            {
-                string incidentName = match.Groups[1].Value;
+            // Execute found incidents, without letting the AI add events nobody asked for:
+            // if the player named any of them, run only those; otherwise run just the first one.
+            var triggered = triggerMatches.Cast<System.Text.RegularExpressions.Match>()
+                .Select(m => m.Groups[1].Value)
+                .Distinct(System.StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var requested = triggered.Where(PlayerAskedForIncident).ToList();
+            var toRun = requested.Any() ? requested : triggered.Take(1).ToList();
+
+            foreach (string incidentName in triggered.Except(toRun))
+                Log.Message($"[EchoColony-Storyteller] Ignored extra event not requested by the player: {incidentName}");
+
+            foreach (string incidentName in toRun)
                 ExecuteIncidentByName(incidentName);
-            }
             
             // Stop found conditions
             foreach (System.Text.RegularExpressions.Match match in stopMatches)
@@ -660,6 +673,18 @@ namespace EchoColony
                 string conditionName = match.Groups[1].Value;
                 StopConditionByName(conditionName);
             }
+        }
+
+        /// <summary>True if the player's last message mentions this incident (defName or label).</summary>
+        private bool PlayerAskedForIncident(string defName)
+        {
+            if (string.IsNullOrWhiteSpace(lastUserMessage)) return false;
+            string msg = lastUserMessage.ToLowerInvariant();
+
+            if (msg.Contains(defName.ToLowerInvariant())) return true;
+
+            string label = DefDatabase<IncidentDef>.GetNamedSilentFail(defName)?.label;
+            return !string.IsNullOrWhiteSpace(label) && msg.Contains(label.ToLowerInvariant());
         }
 
         private void ExecuteIncidentByName(string defName)

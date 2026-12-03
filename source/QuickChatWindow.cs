@@ -167,10 +167,11 @@ namespace EchoColony
                 padding  = new RectOffset(8, 6, 8, 6)
             };
             GUI.SetNextControlName("QuickChatInput");
-            input = GUI.TextArea(new Rect(0f, 0f, inRect.width - 36f, inRect.height), input, 500, inputStyle);
+            input = GUI.TextArea(new Rect(0f, 0f, inRect.width - 36f, inRect.height), input, PromptTextArea.MaxChatInputLength, inputStyle);
 
-            // Auto-focus on open
-            if (Event.current.type == EventType.Layout)
+            // Auto-focus, only while this window is on top (otherwise it takes the keyboard
+            // focus away from any other window's text box every frame)
+            if (Event.current.type == EventType.Layout && Find.WindowStack.Windows.LastOrDefault() == this)
                 GUI.FocusControl("QuickChatInput");
 
             // Right side: waiting indicator or send button

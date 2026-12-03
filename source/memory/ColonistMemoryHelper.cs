@@ -40,6 +40,38 @@ namespace EchoColony
         /// </summary>
         public static IEnumerator CheckAndGenerateMemoryRoutine(Pawn pawn, int minTurnsThreshold = 4)
         {
+            if (pawn == null || ChatGameComponent.Instance == null) yield break;
+
+            // Only one summary request per colonist at a time. LastSavedTurnCount is updated when
+            // the AI answers, so a second call before that (chat opened and closed quickly, day
+            // change while a chat summary is pending) would summarize the same turns again.
+            // Wait for the pending one instead; afterwards the turns are already saved.
+            string key = pawn.ThingID;
+            while (memoryRequestsInFlight.TryGetValue(key, out float startedAt) &&
+                   UnityEngine.Time.realtimeSinceStartup - startedAt < MaxRequestSeconds)
+                yield return null;
+
+            float myStart = UnityEngine.Time.realtimeSinceStartup;
+            memoryRequestsInFlight[key] = myStart;
+            try
+            {
+                yield return GenerateMemoryRoutine(pawn, minTurnsThreshold);
+            }
+            finally
+            {
+                // Only clear our own entry (a stale one may have been replaced after the timeout)
+                if (memoryRequestsInFlight.TryGetValue(key, out float current) && current == myStart)
+                    memoryRequestsInFlight.Remove(key);
+            }
+        }
+
+        // ThingID → time the request started. The timeout frees a colonist whose coroutine was
+        // stopped without finishing (e.g. loading another save while a request was pending).
+        private static readonly Dictionary<string, float> memoryRequestsInFlight = new Dictionary<string, float>();
+        private const float MaxRequestSeconds = 180f;
+
+        private static IEnumerator GenerateMemoryRoutine(Pawn pawn, int minTurnsThreshold)
+        {
             var info = ChatGameComponent.Instance.GetInteractionInfo(pawn);
             int unsavedTurns = info.CurrentTurn - info.LastSavedTurnCount;
 

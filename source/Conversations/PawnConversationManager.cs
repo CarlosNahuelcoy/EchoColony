@@ -148,11 +148,28 @@ namespace EchoColony.Conversations
             }
 
             var lines = TryParseJsonLines(clean, initiator, recipient);
-            if (lines != null && lines.Count > 0) return lines;
 
             // Fallback: some local models answer "Name: text" per line instead of JSON
-            lines = ParsePlainTextLines(clean, initiator, recipient);
-            return lines.Count > 0 ? lines : null;
+            if (lines == null || lines.Count == 0)
+                lines = ParsePlainTextLines(clean, initiator, recipient);
+
+            if (lines == null || lines.Count == 0) return null;
+            return FixSingleSpeaker(lines, initiator, recipient);
+        }
+
+        /// <summary>
+        /// A conversation is between two pawns. If every line ended up with the same speaker
+        /// (the model wrote one name for all of them, or a name could not be told apart), the
+        /// pawn would look like it talks to itself: alternate them, starting with the initiator.
+        /// </summary>
+        private static List<(Pawn speaker, string text)> FixSingleSpeaker(
+            List<(Pawn speaker, string text)> lines, Pawn initiator, Pawn recipient)
+        {
+            if (lines.Count < 2 || lines.Any(l => l.speaker != lines[0].speaker)) return lines;
+
+            return lines
+                .Select((l, i) => (i % 2 == 0 ? initiator : recipient, l.text))
+                .ToList();
         }
 
         private static List<(Pawn speaker, string text)> TryParseJsonLines(
@@ -234,17 +251,23 @@ namespace EchoColony.Conversations
         private static Pawn MatchSpeaker(string name, Pawn a, Pawn b)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;
-            string lower = name.ToLowerInvariant();
+            string lower = name.Trim().ToLowerInvariant();
+            string nameA = a.LabelShort.ToLowerInvariant();
+            string nameB = b.LabelShort.ToLowerInvariant();
 
-            if (a.LabelShort.ToLowerInvariant().Contains(lower) ||
-                lower.Contains(a.LabelShort.ToLowerInvariant()))
-                return a;
+            // 1. Exact name first: with "Ann" and "Anna", "Anna" must not match Ann
+            if (lower == nameA) return a;
+            if (lower == nameB) return b;
 
-            if (b.LabelShort.ToLowerInvariant().Contains(lower) ||
-                lower.Contains(b.LabelShort.ToLowerInvariant()))
-                return b;
+            // 2. Partial match ("Captain Ann", full names...). If both names fit, the longer
+            //    (more specific) one wins.
+            bool fitsA = nameA.Contains(lower) || lower.Contains(nameA);
+            bool fitsB = nameB.Contains(lower) || lower.Contains(nameB);
 
-            // Fallback: alternate
+            if (fitsA && fitsB) return nameA.Length >= nameB.Length ? a : b;
+            if (fitsA) return a;
+            if (fitsB) return b;
+
             return null;
         }
 

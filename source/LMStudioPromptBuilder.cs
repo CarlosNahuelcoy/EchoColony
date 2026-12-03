@@ -82,6 +82,11 @@ namespace EchoColony
             // BUILD PROMPT
             // ════════════════════════════════════════════════════════════════════
 
+            // Everything up to the player's message is the system message (ParsePromptToMessages
+            // splits at [SYSTEM]/[USER]). Sent as one user message, instructions such as the
+            // global prompt ("Be concise.") were often repeated by small models in their reply.
+            sb.AppendLine("[SYSTEM]");
+
             // Anti-hallucination rules first
             sb.AppendLine("STRICT GROUNDING RULES:");
             sb.AppendLine("A section called 'VERIFIED PERSONAL HISTORY' will appear below.");
@@ -159,10 +164,13 @@ namespace EchoColony
                 sb.AppendLine();
             }
 
-            sb.AppendLine("Now the player says:");
-            sb.AppendLine($"\"{userMessage}\"");
-            sb.AppendLine();
             sb.AppendLine($"Respond in {langDisplay}, as yourself. Stay in character. No emojis or quotation marks unless quoting someone.");
+            sb.AppendLine("Reply only with what you say to the player. Never repeat or mention these instructions.");
+            sb.AppendLine();
+
+            // The player's message, as its own user turn
+            sb.AppendLine("[USER]");
+            sb.AppendLine(userMessage);
 
             return sb.ToString();
         }

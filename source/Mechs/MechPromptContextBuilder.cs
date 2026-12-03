@@ -160,12 +160,13 @@ switch (intelligence)
             }
             
             // Language
-            string idioma = Prefs.LangFolderName?.ToLower() ?? "english";
+            // The game's language, whatever it is (before, any language other than Spanish got English)
+            string lang = LanguageDatabase.activeLanguage?.FriendlyNameEnglish ?? "English";
             sb.AppendLine("=== LANGUAGE ===");
-            if (idioma.Contains("spanish") || idioma.Contains("español"))
+            if (!lang.Equals("English", StringComparison.OrdinalIgnoreCase))
             {
-                sb.AppendLine("CRITICAL: Respond in Spanish (Español).");
-                sb.AppendLine("All your messages MUST be in Spanish, not English.");
+                sb.AppendLine($"CRITICAL: Respond in {lang}.");
+                sb.AppendLine($"All your messages MUST be in {lang}, not English.");
             }
             else
             {

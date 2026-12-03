@@ -441,8 +441,15 @@ namespace EchoColony
         public static string GetPawnCombatStatusDetailed(Pawn pawn)
         {
             var  job        = pawn.CurJob;
-            bool isFighting = job != null && (job.def == JobDefOf.AttackMelee || job.def == JobDefOf.AttackStatic || job.def == JobDefOf.Wait_Combat);
-            Thing  target   = job?.targetA.Thing;
+            // Wait_Combat is also what a drafted pawn does while just standing there, so it only
+            // counts as fighting when there is an actual enemy target; otherwise the colonist
+            // would talk about a battle every time the player drafts them.
+            Thing enemyTarget = pawn.mindState?.enemyTarget;
+            bool hasEnemyTarget = enemyTarget != null && enemyTarget.Spawned && !enemyTarget.Destroyed;
+            bool isFighting = job != null &&
+                (job.def == JobDefOf.AttackMelee || job.def == JobDefOf.AttackStatic ||
+                 (job.def == JobDefOf.Wait_Combat && hasEnemyTarget));
+            Thing  target   = job?.def == JobDefOf.Wait_Combat ? enemyTarget : job?.targetA.Thing;
             string combatLine = "";
 
             if (isFighting && target is Pawn enemy)
@@ -466,7 +473,12 @@ namespace EchoColony
             if (!string.IsNullOrWhiteSpace(combatLine))   lines.Add(combatLine);
             if (!string.IsNullOrWhiteSpace(targetedLine)) lines.Add(targetedLine);
             if (!string.IsNullOrWhiteSpace(bleedingLine)) lines.Add(bleedingLine);
-            return lines.Any() ? string.Join(" ", lines) : "I am not in combat, not being targeted, and have no bleeding.";
+            if (lines.Any()) return string.Join(" ", lines);
+
+            // Keep "not in combat" in these texts: the prompt builders use it to tell there is no threat
+            return pawn.Drafted
+                ? "I am drafted and on guard, but not in combat, not being targeted, and have no bleeding."
+                : "I am not in combat, not being targeted, and have no bleeding.";
         }
 
         private void SendMessage()
@@ -512,7 +524,11 @@ namespace EchoColony
             forceScrollToBottom = true;
 
             bool isKobold   = MyMod.Settings.modelSource == ModelSource.Local && MyMod.Settings.localModelProvider == LocalModelProvider.KoboldAI;
-            bool isLMStudio = MyMod.Settings.modelSource == ModelSource.Local && MyMod.Settings.localModelProvider == LocalModelProvider.LMStudio;
+            // Ollama uses the same plain-text builder as LM Studio: the Gemini JSON of the other
+            // providers reached Ollama's /api/generate as literal text.
+            bool isLMStudio = MyMod.Settings.modelSource == ModelSource.Local &&
+                              (MyMod.Settings.localModelProvider == LocalModelProvider.LMStudio ||
+                               MyMod.Settings.localModelProvider == LocalModelProvider.Ollama);
             bool isCustom   = MyMod.Settings.modelSource == ModelSource.Custom;
 
             string prompt;
@@ -696,8 +712,21 @@ namespace EchoColony
             if (msg.StartsWith("[USER]"))
             {
                 string rawText = msg.Substring(6).Trim();
-                // Solo para mostrar en la interfaz:
-                return "EchoColony.UserPrefix".Translate() + ": " + rawText;
+
+                // Spontaneous messages store a narration line as the player's turn
+                // ("*(You take advantage of a moment...)*"): the AI needs it, but it is not
+                // something the player said, so show it as a grey note without "You:".
+                if (rawText.StartsWith("*("))
+                    return "<i><color=#9A9A9A>" + rawText.Trim('*', '(', ')', ' ') + "</color></i>";
+
+                // Solo para mostrar en la interfaz. The translated prefix already ends with ":"
+                string prefix = "EchoColony.UserPrefix".Translate().ToString().Trim().TrimEnd(':');
+
+                // Quick chat stores its lines with the prefix already in them
+                if (!string.IsNullOrEmpty(prefix) && rawText.StartsWith(prefix + ":"))
+                    rawText = rawText.Substring(prefix.Length + 1).Trim();
+
+                return prefix + ": " + rawText;
             }
             if (msg.StartsWith("[ASSISTANT]"))
             {
@@ -866,10 +895,8 @@ namespace EchoColony
                             {
                                 if (MyMod.Settings.localModelProvider == LocalModelProvider.KoboldAI)
                                     coroutine = GeminiAPI.SendRequestToLocalModel(KoboldPromptBuilder.Build(pawn, userMsg), OnResponse);
-                                else if (MyMod.Settings.localModelProvider == LocalModelProvider.LMStudio)
+                                else // LM Studio and Ollama
                                     coroutine = GeminiAPI.SendRequestToLocalModel(LMStudioPromptBuilder.Build(pawn, userMsg), OnResponse);
-                                else
-                                    coroutine = GeminiAPI.SendRequestToLocalModel(userMsg, OnResponse);
                             }
                             else if (MyMod.Settings.modelSource == ModelSource.Player2)
                                 coroutine = GeminiAPI.SendRequestToPlayer2(pawn, userMsg, OnResponse, _visionBase64);

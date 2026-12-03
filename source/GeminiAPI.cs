@@ -925,6 +925,39 @@ namespace EchoColony
         // LOCAL MODEL
         // ═══════════════════════════════════════════════════════════════
 
+        /// <summary>
+        /// Splits a role-marked prompt for Ollama's /api/generate: [SYSTEM] parts become the
+        /// system text, the rest stays as the prompt. A prompt without markers is left as is.
+        /// </summary>
+        private static void SplitForOllama(string prompt, out string system, out string userPrompt)
+        {
+            system     = "";
+            userPrompt = prompt ?? "";
+
+            if (string.IsNullOrEmpty(prompt) ||
+                (!prompt.Contains("[SYSTEM]") && !prompt.Contains("[USER]") && !prompt.Contains("[ASSISTANT]")))
+                return;
+
+            var messages = ParsePromptToMessages(prompt);
+            if (messages.Count == 0) return;
+
+            system = string.Join("\n\n", messages.Where(m => m["role"] == "system").Select(m => m["content"]));
+
+            var turns = messages.Where(m => m["role"] != "system").ToList();
+            bool hasAssistantTurns = turns.Any(m => m["role"] == "assistant");
+
+            // Earlier replies are labelled so the model can tell the turns apart
+            userPrompt = string.Join("\n\n", turns.Select(m =>
+                hasAssistantTurns ? (m["role"] == "assistant" ? "You: " : "User: ") + m["content"] : m["content"]));
+
+            if (string.IsNullOrWhiteSpace(userPrompt))
+            {
+                // Only system text: send it as the prompt so the request isn't empty
+                userPrompt = system;
+                system     = "";
+            }
+        }
+
         public static IEnumerator SendRequestToLocalModel(string prompt, Action<string> onResponse)
         {
             string endpoint  = MyMod.Settings.localModelEndpoint;
@@ -955,7 +988,15 @@ namespace EchoColony
                 case LocalModelProvider.Ollama:
                 default:
                     string thinkFlag = MyMod.Settings?.ollamaDisableThinking == true ? ", \"think\": false" : "";
-                    jsonBody = $"{{\"model\": \"{modelName}\", \"prompt\": \"{EscapeJson(prompt)}\", \"stream\": false{thinkFlag}, \"options\": {{\"num_ctx\": 16384}}}}";
+
+                    // /api/generate takes plain text: the [SYSTEM]/[USER]/[ASSISTANT] markers were
+                    // sent literally. System parts go to Ollama's "system" field instead.
+                    SplitForOllama(prompt, out string ollamaSystem, out string ollamaPrompt);
+                    string systemField = string.IsNullOrWhiteSpace(ollamaSystem)
+                        ? ""
+                        : $", \"system\": \"{EscapeJson(ollamaSystem)}\"";
+
+                    jsonBody = $"{{\"model\": \"{modelName}\", \"prompt\": \"{EscapeJson(ollamaPrompt)}\"{systemField}, \"stream\": false{thinkFlag}, \"options\": {{\"num_ctx\": 16384}}}}";
                     break;
             }
 
