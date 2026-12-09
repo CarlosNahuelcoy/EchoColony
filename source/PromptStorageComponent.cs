@@ -62,9 +62,10 @@ namespace EchoColony
                     .Select(p => p.ThingID)
             );
 
-            // Clean per-colonist data for dead/missing pawns
+            // Clean per-colonist data for dead/missing pawns. The storyteller's custom prompt
+            // lives in the same dictionary but is not a pawn: before, it was deleted on every load.
             var deadKeys = promptsByColonist.Keys
-                .Where(k => !validPawnIDs.Contains(k))
+                .Where(k => !validPawnIDs.Contains(k) && k != StorytellerPromptManager.STORYTELLER_KEY)
                 .ToList();
 
             foreach (var key in deadKeys)
