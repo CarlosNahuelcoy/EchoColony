@@ -62,7 +62,11 @@ namespace EchoColony.SpontaneousMessages
             Find.LetterStack.RemoveLetter(this);
         }
 
+#if RW17
         protected override string GetMouseoverText()
+#else
+        public override string GetMouseoverText()
+#endif
         {
             // Preview del mensaje en el hover
             string preview = messageText;

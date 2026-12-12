@@ -288,7 +288,17 @@ namespace EchoColony
             sb.AppendLine(BuildOptimizedDemographics(pawn));
             sb.AppendLine(BuildBackstory(pawn));
             sb.AppendLine(UtilsPromptHelpers.BuildTraits(pawn));
-            sb.AppendLine(BuildGeneticsInfo(pawn));
+
+            //furel - Biotech genetics info, only included when the expansion is active.
+            if (ModsConfig.BiotechActive)
+            {
+                string geneticInfo = GenePromptClassifier.BuildGeneticsInfo(pawn);
+                if(!string.IsNullOrWhiteSpace(geneticInfo))
+                {
+                    sb.AppendLine(geneticInfo);
+                }
+            }
+                          
             //sb.AppendLine(BuildHealthInfo(pawn));
             string healthInfo = BuildOptimizedHealthDetails(pawn);
             if (!string.IsNullOrWhiteSpace(healthInfo))
@@ -298,6 +308,12 @@ namespace EchoColony
             var griefStatus = BuildGriefStatus(pawn);
             if (!string.IsNullOrWhiteSpace(griefStatus))
                 sb.AppendLine(griefStatus);
+
+            // Bloque explícito de pudor y vestimenta (CERO tokens si va vestido normal y cumple su fe)
+            string clothingStatus = ClothingPromptClassifier.GetSelfClothingPerception(pawn);
+            if (!string.IsNullOrEmpty(clothingStatus))
+                sb.AppendLine($"*Attire & Modesty:* {clothingStatus}");
+
             sb.AppendLine(BuildOptimizedInventory(pawn));
             sb.AppendLine(BuildOptimizedSkills(pawn));
             sb.AppendLine(BuildOptimizedRelationships(pawn));
@@ -358,161 +374,6 @@ namespace EchoColony
         // GENETICS (requiere Biotech)
         // ─────────────────────────────────────────
 
-        private static string BuildGeneticsInfo(Pawn pawn)
-        {
-            if (!ModsConfig.BiotechActive) return "";
-            if (pawn.genes == null) return "";
-
-            var sb = new StringBuilder();
-
-            string xenotypeName  = pawn.genes.xenotypeName ?? pawn.genes.Xenotype?.label ?? "baseline human";
-            bool   isCustom      = pawn.genes.Xenotype == XenotypeDefOf.Baseliner && !string.IsNullOrEmpty(pawn.genes.xenotypeName);
-            string xenotypeLabel = isCustom ? $"{xenotypeName} (custom hybrid)" : xenotypeName;
-
-            sb.Append($"*Xenotype:* {xenotypeLabel}");
-
-            if (pawn.genes.Xenotype != null && pawn.genes.Xenotype != XenotypeDefOf.Baseliner)
-            {
-                string xenotypeDesc = pawn.genes.Xenotype.description;
-                if (!string.IsNullOrEmpty(xenotypeDesc))
-                {
-                    xenotypeDesc = System.Text.RegularExpressions.Regex.Replace(xenotypeDesc, "<.*?>", "");
-                    if (xenotypeDesc.Length > 120)
-                        xenotypeDesc = xenotypeDesc.Substring(0, 117) + "...";
-                    sb.AppendLine();
-                    sb.Append($"*What you are:* {xenotypeDesc}");
-                }
-            }
-
-            var activeGenes = pawn.genes.GenesListForReading
-                .Where(g => g.Active)
-                .ToList();
-
-            if (!activeGenes.Any())
-            {
-                sb.AppendLine();
-                return sb.ToString();
-            }
-
-            var appearanceGenes = activeGenes
-                .Where(g => g.def.displayCategory != null && (
-                    g.def.displayCategory.defName == "Cosmetic" ||
-                    g.def.displayCategory.defName == "Skin" ||
-                    g.def.displayCategory.defName == "Hair" ||
-                    g.def.displayCategory.defName == "Body" ||
-                    g.def.displayCategory.defName == "Head"))
-                .Select(g => g.def.label)
-                .ToList();
-
-            var additionalAppearance = activeGenes
-                .Where(g => g.def.displayCategory == null && (
-                    g.def.defName.ToLower().Contains("skin") ||
-                    g.def.defName.ToLower().Contains("hair") ||
-                    g.def.defName.ToLower().Contains("body") ||
-                    g.def.defName.ToLower().Contains("eyes") ||
-                    g.def.defName.ToLower().Contains("fur") ||
-                    g.def.defName.ToLower().Contains("carapace") ||
-                    g.def.defName.ToLower().Contains("tail") ||
-                    g.def.defName.ToLower().Contains("horn") ||
-                    g.def.defName.ToLower().Contains("antenna")))
-                .Select(g => g.def.label)
-                .ToList();
-
-            appearanceGenes.AddRange(additionalAppearance);
-            appearanceGenes = appearanceGenes.Distinct().ToList();
-
-            if (appearanceGenes.Any())
-            {
-                sb.AppendLine();
-                sb.Append($"*Physical appearance:* {string.Join(", ", appearanceGenes)}");
-            }
-
-            var abilityGenes = activeGenes
-                .Where(g => !appearanceGenes.Contains(g.def.label))
-                .Select(g => FormatGeneForPrompt(g))
-                .Where(s => !string.IsNullOrEmpty(s))
-                .ToList();
-
-            if (abilityGenes.Any())
-            {
-                sb.AppendLine();
-                sb.Append($"*Genetic traits & abilities:* {string.Join(", ", abilityGenes)}");
-            }
-
-            string specialNeeds = GetGeneticSpecialNeeds(pawn);
-            if (!string.IsNullOrEmpty(specialNeeds))
-            {
-                sb.AppendLine();
-                sb.Append($"*Genetic needs:* {specialNeeds}");
-            }
-
-            sb.AppendLine();
-            sb.Append("*Important:* You are fully aware of your nature and genetics. Speak about your physical traits, abilities, and needs naturally as part of who you are.");
-            sb.AppendLine();
-
-            return sb.ToString();
-        }
-
-        private static string FormatGeneForPrompt(Gene gene)
-        {
-            if (gene?.def == null) return "";
-
-            string label = gene.def.label;
-            if (string.IsNullOrEmpty(label)) return "";
-
-            string desc = gene.def.description;
-            if (!string.IsNullOrEmpty(desc))
-            {
-                desc = System.Text.RegularExpressions.Regex.Replace(desc, "<.*?>", "");
-                desc = desc.Trim().TrimEnd('.');
-                if (desc.Length > 80)
-                    desc = desc.Substring(0, 77) + "...";
-                return $"{label} ({desc})";
-            }
-
-            return label;
-        }
-
-        private static string GetGeneticSpecialNeeds(Pawn pawn)
-        {
-            if (!ModsConfig.BiotechActive) return "";
-            if (pawn.genes == null) return "";
-
-            var needs = new List<string>();
-
-            if (ModsConfig.BiotechActive)
-            {
-                var hemogenDef = DefDatabase<NeedDef>.GetNamedSilentFail("Hemogen");
-                if (hemogenDef != null)
-                {
-                    var hemogenNeed = pawn.needs?.TryGetNeed(hemogenDef);
-                    if (hemogenNeed != null)
-                    {
-                        float level = hemogenNeed.CurLevelPercentage;
-                        if (level < 0.2f)
-                            needs.Add("critically low on hemogen - need blood urgently");
-                        else if (level < 0.5f)
-                            needs.Add("low on hemogen - need to feed soon");
-                        else
-                            needs.Add("must consume blood (hemogen) to survive");
-                    }
-                }
-            }
-
-            var activeGenes = pawn.genes.GenesListForReading.Where(g => g.Active);
-            foreach (var gene in activeGenes)
-            {
-                string defName = gene.def.defName.ToLower();
-                if (defName.Contains("deathless") || defName.Contains("immortal"))
-                    needs.Add("immortal - does not age or die from age");
-                if (defName.Contains("firesupernatural"))
-                    needs.Add("supernatural fire resistance");
-                if (defName.Contains("psychichypersensi"))
-                    needs.Add("hypersensitive to psychic phenomena");
-            }
-
-            return needs.Any() ? string.Join("; ", needs) : "";
-        }
 
         // ─────────────────────────────────────────
         // RESTO DE MÉTODOS
@@ -591,7 +452,7 @@ namespace EchoColony
             HealthPromptClassifier.AppendImplants(hediffs, healthStatus);
 
             // 5. Addictions and Withdrawals
-            HealthPromptClassifier.AppendAddictionsAndWithdrawals(hediffs, healthStatus);
+            HealthPromptClassifier.AppendAddictionsAndWithdrawals(pawn, hediffs, healthStatus);
 
             // 6. Wounds / Diseases / Infections (Treatable Conditions)
             HealthPromptClassifier.AppendDiseasesAndInfections(hediffs, healthStatus);
@@ -640,28 +501,8 @@ namespace EchoColony
             items.AddRange(weapons);
             items.AddRange(armor);
 
-            bool chestCover = false;
-            bool genitalCover = false;
-
-            if (pawn.apparel != null)
-            {
-                foreach (var apparel in pawn.apparel.WornApparel)
-                {
-                    if (apparel.def.apparel.bodyPartGroups.Any(g => g.defName == "Torso"))
-                        chestCover = true;
-                    if (apparel.def.apparel.bodyPartGroups.Any(g => g.defName == "Legs"))
-                        genitalCover = true;
-                }
-            }
-
             string inventoryBase = items.Any() ? string.Join(", ", items.Take(6)) : "None";
-            string nudityWarning = "";
-
-            if (!chestCover && !genitalCover) nudityWarning = " (EXPOSED: Completely naked!)";
-            else if (!chestCover)               nudityWarning = " (EXPOSED: Bare chested)";
-            else if (!genitalCover)           nudityWarning = " (EXPOSED: No pants/lower clothing)";
-
-            return $"*Key equipment:* {inventoryBase}{nudityWarning}";
+            return $"*Key equipment:* {inventoryBase}";
         }
 
         private static string BuildOptimizedSkills(Pawn pawn)
@@ -697,47 +538,155 @@ namespace EchoColony
             else return "";
         }
 
-        //*furel - improvement* The relationships were compared to given strings. Now searches for existing relationDefs.
+        ///*furel - improvement* Optimized relationships:
+        // - Colony members are always included (even with neutral/low opinion).
+        // - Outsiders (non-colony) are only included if they have a strong relationship:
+        //   family/partner, strong friend (opinion >= 40), or mortal enemy (opinion <= -40).
         private static string BuildOptimizedRelationships(Pawn pawn)
         {
-            var colonists = Find.CurrentMap?.mapPawns?.FreeColonistsSpawned;
-            if (colonists == null || pawn.relations == null) return "*Relationships:* None";
+            if (pawn?.relations == null) return "*Relationships:* None";
+
+            var map = pawn.Map ?? Find.CurrentMap;
+            var colonyList = map?.mapPawns?.FreeColonistsSpawned
+                             ?? PawnsFinder.AllMapsCaravansAndTravellingTransporters_Alive_Colonists;
+
+            var colonyMembers = (colonyList ?? new List<Pawn>())
+                .Where(p => p != null && p != pawn && p.Faction == Faction.OfPlayer && !p.Dead && !p.IsSlave && !p.IsPrisoner)
+                .Distinct()
+                .ToList();
 
             var family = new List<string>();
-            var significant = new List<string>();
+            var colonyOthers = new List<(Pawn pawn, string entry, int opinion)>();
+            var notableOutsiders = new List<(Pawn pawn, string entry, int opinion)>();
 
-            foreach (var other in colonists.Where(p => p != pawn))
+            // 1. Miembros de la colonia (todos son incluidos)
+            foreach (var other in colonyMembers)
             {
-                // Si existe relación, RimWorld nos devuelve el Def directamente
+                var relationDef = pawn.GetRelations(other).FirstOrDefault();
+                int opinion = pawn.relations.OpinionOf(other);
+                string entry = FormatRelationEntry(other, relationDef, opinion, isOutsider: false);
+
+                if (relationDef != null)
+                    family.Add(entry);
+                else
+                    colonyOthers.Add((other, entry, opinion));
+            }
+
+            // 2. Peones de fuera de la colonia (candidatos conocidos por relaciones, recuerdos o presencia)
+            var candidateOutsiders = new HashSet<Pawn>();
+
+            if (pawn.relations.DirectRelations != null)
+            {
+                foreach (var rel in pawn.relations.DirectRelations)
+                {
+                    if (rel?.otherPawn != null)
+                        candidateOutsiders.Add(rel.otherPawn);
+                }
+            }
+
+            if (pawn.needs?.mood?.thoughts?.memories?.Memories != null)
+            {
+                foreach (var mem in pawn.needs.mood.thoughts.memories.Memories)
+                {
+                    if (mem is Thought_MemorySocial soc && soc.otherPawn != null)
+                        candidateOutsiders.Add(soc.otherPawn);
+                }
+            }
+
+            if (map?.mapPawns?.AllPawnsSpawned != null)
+            {
+                foreach (var p in map.mapPawns.AllPawnsSpawned)
+                {
+                    if (p != null)
+                        candidateOutsiders.Add(p);
+                }
+            }
+
+            var colonySet = new HashSet<Pawn>(colonyMembers) { pawn };
+
+            foreach (var other in candidateOutsiders)
+            {
+                if (other == null || other.Dead || other.RaceProps?.Humanlike != true)
+                    continue;
+
+                // Si ya es colono de la colonia, se procesó arriba
+                if (colonySet.Contains(other) || (other.Faction == Faction.OfPlayer && other.IsColonist))
+                    continue;
+
                 var relationDef = pawn.GetRelations(other).FirstOrDefault();
                 int opinion = pawn.relations.OpinionOf(other);
 
-                bool hasRelation = relationDef != null;
-                bool isSignificant = Math.Abs(opinion) >= 25;
+                bool hasFamilyRelation = relationDef != null;
+                bool isStrongFriend = opinion >= 40;
+                bool isMortalEnemy = opinion <= -40;
 
-                if (hasRelation || isSignificant)
+                // Solo se incluyen de fuera si tienen relación fuerte: familia, amigo o enemigo mortal
+                if (hasFamilyRelation)
                 {
-                    string genderStr = other.gender == Gender.Male ? "M" : "F";
-                    int age = other.ageTracker?.AgeBiologicalYears ?? 0;
-
-                    string opinionDesc = opinion >= 60 ? "loves" : opinion >= 20 ? "likes" :
-                                         opinion <= -60 ? "hates" : opinion <= -20 ? "dislikes" : "neutral";
-
-                    string relStr = hasRelation ? $"{relationDef.defName}, " : "";
-                    string entry = $"{other.LabelShort} ({relStr}{genderStr}{age}) - {opinionDesc}";
-
-                    if (hasRelation) family.Add(entry);
-                    else significant.Add(entry);
+                    string entry = FormatRelationEntry(other, relationDef, opinion, isOutsider: true);
+                    family.Add(entry);
+                }
+                else if (isStrongFriend || isMortalEnemy)
+                {
+                    string entry = FormatRelationEntry(other, null, opinion, isOutsider: true);
+                    notableOutsiders.Add((other, entry, opinion));
                 }
             }
 
             var result = new List<string>();
-            if (family.Any()) result.Add("*Family & Direct Relations:* " + string.Join("; ", family));
-            if (significant.Any()) result.Add("*Others:* " + string.Join("; ", significant.Take(4)));
+
+            if (family.Any())
+                result.Add("*Family & Close Relations:*\n" + string.Join("\n", family));
+
+            if (colonyOthers.Any())
+            {
+                // Ordenar por impacto de opinión (las opiniones más marcadas primero)
+                var orderedColonyOthers = colonyOthers.OrderByDescending(x => Math.Abs(x.opinion)).ToList();
+                var displayList = orderedColonyOthers.Take(15).Select(x => x.entry).ToList();
+                if (orderedColonyOthers.Count > 15)
+                    displayList.Add($"  • ...and {orderedColonyOthers.Count - 15} other colonists");
+
+                result.Add("*Other Colonists:*\n" + string.Join("\n", displayList));
+            }
+
+            if (notableOutsiders.Any())
+            {
+                // Ordenar los de fuera por magnitud de opinión, limitando a los más relevantes
+                var orderedOutsiders = notableOutsiders.OrderByDescending(x => Math.Abs(x.opinion)).Take(8).Select(x => x.entry);
+                result.Add("*Notable Outsiders (Friends & Rivals):*\n" + string.Join("\n", orderedOutsiders));
+            }
 
             return result.Any()
                 ? string.Join("\n", result)
                 : "*Relationships:* None significant";
+        }
+
+        private static string FormatRelationEntry(Pawn other, PawnRelationDef relationDef, int opinion, bool isOutsider)
+        {
+            string ageGender = FormatAgeAndGender(other);
+            string xenotype = GenePromptClassifier.GetPawnXenotypeLabel(other);
+            string attractiveness = UtilsPromptHelpers.GetPawnAttractivenessSummary(other);
+            string appearance = UtilsPromptHelpers.GetPawnAppearanceSummary(other);
+
+            string opinionDesc = RelationsPromptClassifier.GetOpinionLabel(opinion);
+
+            string relLabel = relationDef != null ? $"{relationDef.GetGenderSpecificLabelCap(other)}, " : "";
+            string attractBlock = !string.IsNullOrEmpty(attractiveness) ? $" [Attractiveness: {attractiveness}]" : "";
+            string appearanceBlock = !string.IsNullOrEmpty(appearance) ? $" [Appearance: {appearance}]" : "";
+
+            string outsiderBlock = "";
+            if (isOutsider)
+            {
+                string statusStr;
+                if (other.IsPrisonerOfColony) statusStr = "Colony Prisoner";
+                else if (other.IsSlaveOfColony) statusStr = "Colony Slave";
+                else if (other.Faction != null) statusStr = $"Outsider - {other.Faction.Name}";
+                else statusStr = "Outsider";
+
+                outsiderBlock = $" [{statusStr}]";
+            }
+
+            return $"  • {other.LabelShort} ({relLabel}{ageGender}, {xenotype}){outsiderBlock}{attractBlock}{appearanceBlock} - {opinionDesc}";
         }
 
         private static string BuildColonyPopulation(Pawn pawn)
@@ -752,25 +701,39 @@ namespace EchoColony
 
             if (slaves.Any())
             {
-                var slaveInfo = slaves.Take(8).Select(s =>
-                    $"{s.LabelShort} ({(s.gender == Gender.Male ? "M" : "F")}{s.ageTracker.AgeBiologicalYears})");
+                var slaveLines = slaves.Take(8).Select(s =>
+                {
+                    string ageGender = FormatAgeAndGender(s);
+                    string xenotype = GenePromptClassifier.GetPawnXenotypeLabel(s);
+                    string attractiveness = UtilsPromptHelpers.GetPawnAttractivenessSummary(s);
+                    string appearance = UtilsPromptHelpers.GetPawnAppearanceSummary(s);
+                    string attractBlock = !string.IsNullOrEmpty(attractiveness) ? $" [Attractiveness: {attractiveness}]" : "";
+                    string appBlock = !string.IsNullOrEmpty(appearance) ? $" [Appearance: {appearance}]" : "";
+                    return $"  • {s.LabelShort} ({ageGender}, {xenotype}){attractBlock}{appBlock}";
+                }).ToList();
+
                 int remaining = slaves.Count - 8;
-                string slaveList = string.Join(", ", slaveInfo);
-                if (remaining > 0) slaveList += $", +{remaining} more";
-                info.Add($"*Slaves:* {slaveList}");
+                if (remaining > 0) slaveLines.Add($"  • ...and {remaining} more slaves");
+                info.Add("*Slaves:*\n" + string.Join("\n", slaveLines));
             }
 
             if (prisoners.Any())
             {
-                var prisonerInfo = prisoners.Take(8).Select(p =>
+                var prisonerLines = prisoners.Take(8).Select(p =>
                 {
+                    string ageGender = FormatAgeAndGender(p);
+                    string xenotype = GenePromptClassifier.GetPawnXenotypeLabel(p);
                     string recruitStatus = p.guest?.Recruitable == true ? "recruitable" : "hostile";
-                    return $"{p.LabelShort} ({(p.gender == Gender.Male ? "M" : "F")}{p.ageTracker.AgeBiologicalYears}, {recruitStatus})";
-                });
+                    string attractiveness = UtilsPromptHelpers.GetPawnAttractivenessSummary(p);
+                    string appearance = UtilsPromptHelpers.GetPawnAppearanceSummary(p);
+                    string attractBlock = !string.IsNullOrEmpty(attractiveness) ? $" [Attractiveness: {attractiveness}]" : "";
+                    string appBlock = !string.IsNullOrEmpty(appearance) ? $" [Appearance: {appearance}]" : "";
+                    return $"  • {p.LabelShort} ({ageGender}, {xenotype}, {recruitStatus}){attractBlock}{appBlock}";
+                }).ToList();
+
                 int remaining = prisoners.Count - 8;
-                string prisonerList = string.Join(", ", prisonerInfo);
-                if (remaining > 0) prisonerList += $", +{remaining} more";
-                info.Add($"*Prisoners:* {prisonerList}");
+                if (remaining > 0) prisonerLines.Add($"  • ...and {remaining} more prisoners");
+                info.Add("*Prisoners:*\n" + string.Join("\n", prisonerLines));
             }
 
             return info.Any() ? string.Join("\n", info) : "";
@@ -1034,6 +997,18 @@ namespace EchoColony
             var moodNeed = pawn.needs?.mood;
             if (moodNeed != null && moodNeed.CurLevel < 0.3f)
                 hints.Add("*Current mood:* You're not very talkative right now");
+
+            // Si hay un estado de desnudez, pudor o ropa forzada relevante, inyectamos la directiva conductual inmediata
+            string selfPerception = ClothingPromptClassifier.GetSelfClothingPerception(pawn);
+            if (!string.IsNullOrEmpty(selfPerception))
+            {
+                int dashIdx = selfPerception.IndexOf('—');
+                if (dashIdx >= 0 && dashIdx < selfPerception.Length - 1)
+                {
+                    string hintText = selfPerception.Substring(dashIdx + 1).Trim().TrimEnd(']');
+                    hints.Add($"*Attire behavior:* {hintText}");
+                }
+            }
 
             return hints.Any() ? string.Join(", ", hints) : "";
         }
@@ -1413,5 +1388,23 @@ namespace EchoColony
 
         public static string BuildSystemPromptPublic(Pawn pawn) => BuildSystemPrompt(pawn);
         public static string BuildContextPublic(Pawn pawn)       => BuildContext(pawn);
+
+        /// <summary>
+        /// Devuelve una representación explícita y natural de edad y género para el LLM (ej. "35yo male", "13yo female (teen)", "2yo male (baby)").
+        /// Evita notaciones crípticas como M23 o F13 que confunden a los modelos o disparan filtros de seguridad.
+        /// </summary>
+        public static string FormatAgeAndGender(Pawn pawn)
+        {
+            if (pawn == null) return "unknown";
+            int age = pawn.ageTracker?.AgeBiologicalYears ?? 0;
+            string gender = pawn.gender == Gender.Male ? "male" : pawn.gender == Gender.Female ? "female" : "unknown";
+
+            if (age <= 3) return $"{age}yo {gender} (baby)";
+            if (age <= 12) return $"{age}yo {gender} (child)";
+            if (age < 18) return $"{age}yo {gender} (teen)";
+            return $"{age}yo {gender}";
+        }
     }
+
+
 }

@@ -126,7 +126,11 @@ namespace EchoColony
         // ✅ Posición en la esquina superior derecha
         public override Vector2 InitialSize => new Vector2(NOTIFICATION_WIDTH, NOTIFICATION_HEIGHT);
 
+#if RW17
         protected override void SetInitialSizeAndPosition()
+#else
+        public override void SetInitialSizeAndPosition()
+#endif
         {
             // Esquina superior derecha con margen
             windowRect = new Rect(

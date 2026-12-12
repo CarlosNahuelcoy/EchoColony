@@ -22,6 +22,7 @@ namespace EchoColony
         private Vector2 groupListScroll;
         private Vector2 colonistListScroll;
         private Vector2 promptScroll;
+        private float   lastPromptContentHeight;
 
         private List<Pawn> allColonists = new List<Pawn>();
 
@@ -216,7 +217,7 @@ namespace EchoColony
             Widgets.DrawBox(outer);
 
             Rect inner     = outer.ContractedBy(4f);
-            float txtWidth = inner.width - 16f;
+            float scrollW  = inner.width - 16f;
 
             GUIStyle style = new GUIStyle(GUI.skin.textArea)
             {
@@ -226,12 +227,24 @@ namespace EchoColony
                 padding          = new RectOffset(5, 5, 5, 5),
             };
 
-            float textH   = style.CalcHeight(new GUIContent(editPrompt), txtWidth);
-            float viewH   = Mathf.Max(textH + 20f, inner.height + 20f);
-            Rect viewRect = new Rect(0f, 0f, txtWidth, viewH);
+            string safePrompt = editPrompt ?? "";
+            float textH       = style.CalcHeight(new GUIContent(safePrompt), scrollW);
+            bool  needsScroll = (textH + 20f) > inner.height;
+            float renderW     = needsScroll ? scrollW : inner.width;
+            float viewH       = needsScroll ? textH + 20f : inner.height;
+
+            if (viewH > lastPromptContentHeight && lastPromptContentHeight > 0f)
+            {
+                promptScroll.y = Mathf.Max(0f, viewH - inner.height);
+            }
+            lastPromptContentHeight = viewH;
+
+            Rect viewRect = new Rect(0f, 0f, renderW, viewH);
 
             Widgets.BeginScrollView(inner, ref promptScroll, viewRect);
-            editPrompt = GUI.TextArea(new Rect(0f, 0f, txtWidth, viewH - 8f), editPrompt, style);
+            GUI.SetNextControlName("GroupPromptTextArea");
+            editPrompt = GUI.TextArea(new Rect(0f, 0f, renderW, viewH), safePrompt, style);
+            PromptTextArea.SwallowEnterIfFocused("GroupPromptTextArea");
             Widgets.EndScrollView();
         }
 

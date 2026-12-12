@@ -31,7 +31,11 @@ namespace EchoColony
         // ── Window setup ──────────────────────────────────────────────────────────
 
         public override Vector2 InitialSize => new Vector2(360f, 52f);
+#if RW17
         protected override float Margin => 4f;
+#else
+        public override float Margin => 4f;
+#endif
 
         public QuickChatWindow(Pawn pawn)
         {

@@ -614,10 +614,51 @@ Las memorias se generan automáticamente durante las conversaciones y ayudan al 
   <EchoColony.DebugTalesExported>EchoColony: historias exportadas a {0}</EchoColony.DebugTalesExported>
   <EchoColony.DebugTalesWriteError>EchoColony: error al escribir el archivo: {0}</EchoColony.DebugTalesWriteError>
   <EchoColony.MemoryEnabledMessage>EchoColony: sistema de memoria activado; las próximas conversaciones se recordarán</EchoColony.MemoryEnabledMessage>
+  <EchoColony.DebugGenesClassification>Clasificación de genes:</EchoColony.DebugGenesClassification>
+  <EchoColony.DebugExportGenes>🧬 Exportar todos los genes a TXT</EchoColony.DebugExportGenes>
+  <EchoColony.DebugGenesExported>EchoColony: clasificación de genes exportada a {0}</EchoColony.DebugGenesExported>
+  <EchoColony.DebugGenesWriteError>EchoColony: error al escribir el archivo de genes: {0}</EchoColony.DebugGenesWriteError>
+  <EchoColony.BiotechRequired>Se requiere la expansión Biotech</EchoColony.BiotechRequired>
   <EchoColony.AllMemoriesDeleted>EchoColony: se borraron las memorias existentes</EchoColony.AllMemoriesDeleted>
   <EchoColony.MemoryManagerUnavailable>El gestor de memoria no está disponible</EchoColony.MemoryManagerUnavailable>
   <EchoColony.MemoryCheckOk>EchoColony: el sistema funciona correctamente</EchoColony.MemoryCheckOk>
   <EchoColony.MemoryCheckProblems>EchoColony: se detectaron problemas</EchoColony.MemoryCheckProblems>
   <EchoColony.DebugActionsListed>Se listaron {0} acciones en el log</EchoColony.DebugActionsListed>
 
+  <!-- ===== Appearance & Attractiveness Summary ===== -->
+  <EchoColony.Attractiveness_AngelicBeauty>belleza angelical</EchoColony.Attractiveness_AngelicBeauty>
+  <EchoColony.Attractiveness_ExceptionallyBeautiful>excepcionalmente hermosa/o</EchoColony.Attractiveness_ExceptionallyBeautiful>
+  <EchoColony.Attractiveness_Attractive>atractiva/o</EchoColony.Attractiveness_Attractive>
+  <EchoColony.Attractiveness_Unattractive>poco atractiva/o</EchoColony.Attractiveness_Unattractive>
+  <EchoColony.Attractiveness_Hideous>horrible</EchoColony.Attractiveness_Hideous>
+  <EchoColony.Attractiveness_Repulsive>repulsiva/o</EchoColony.Attractiveness_Repulsive>
+
+  <EchoColony.Appearance_Bald>sin pelo</EchoColony.Appearance_Bald>
+  <EchoColony.Appearance_HairWithStyle>{0} ({1})</EchoColony.Appearance_HairWithStyle>
+  <EchoColony.Appearance_HairColorOnly>pelo {0}</EchoColony.Appearance_HairColorOnly>
+  <EchoColony.Appearance_HairStyleOnly>{0}</EchoColony.Appearance_HairStyleOnly>
+
+  <EchoColony.Color_Black>negro</EchoColony.Color_Black>
+  <EchoColony.Color_Red>pelirrojo</EchoColony.Color_Red>
+  <EchoColony.Color_Blonde>rubio</EchoColony.Color_Blonde>
+  <EchoColony.Color_Brown>castaño</EchoColony.Color_Brown>
+  <EchoColony.Color_Gray>gris</EchoColony.Color_Gray>
+  <EchoColony.Color_WhiteGray>blanco/canoso</EchoColony.Color_WhiteGray>
+  <EchoColony.Color_Dark>oscuro</EchoColony.Color_Dark>
+
+  <EchoColony.Skin_Fair>piel muy clara</EchoColony.Skin_Fair>
+  <EchoColony.Skin_Light>piel clara</EchoColony.Skin_Light>
+  <EchoColony.Skin_Tan>piel bronceada</EchoColony.Skin_Tan>
+  <EchoColony.Skin_Brown>piel morena</EchoColony.Skin_Brown>
+  <EchoColony.Skin_Dark>piel oscura</EchoColony.Skin_Dark>
+
+  <EchoColony.Build_Slender>complexión esbelta</EchoColony.Build_Slender>
+  <EchoColony.Build_Muscular>complexión musculosa/fuerte</EchoColony.Build_Muscular>
+  <EchoColony.Build_Heavyset>complexión corpulenta</EchoColony.Build_Heavyset>
+
+  <EchoColony.Appearance_VisiblyPregnant>embarazo visible</EchoColony.Appearance_VisiblyPregnant>
+  <EchoColony.Appearance_HeavilyPregnant>embarazo avanzado</EchoColony.Appearance_HeavilyPregnant>
+  <EchoColony.Appearance_MissingEye>sin un ojo</EchoColony.Appearance_MissingEye>
+  <EchoColony.Appearance_BlindBothMissing>ciego/a (sin ojos)</EchoColony.Appearance_BlindBothMissing>
+  <EchoColony.Appearance_MissingPart>sin {0}</EchoColony.Appearance_MissingPart>
 </LanguageData>

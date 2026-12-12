@@ -32,5 +32,53 @@ namespace EchoColony
             // consumes the key event so the window doesn't treat it as "accept".
             e.Use();
         }
+
+        /// <summary>
+        /// Draws a chat input TextArea inside a vertical ScrollView that only shows a
+        /// scrollbar when the wrapped text exceeds the visible box height, and auto-scrolls
+        /// down as new lines are typed.
+        /// </summary>
+        public static string DrawScrollableChatInput(
+            Rect outerRect,
+            string text,
+            string controlName,
+            ref Vector2 scrollPos,
+            ref float lastContentHeight,
+            bool focusControl = false)
+        {
+            var textStyle = new GUIStyle(GUI.skin.textArea)
+            {
+                wordWrap = true,
+                fontSize = 14,
+                padding = new RectOffset(6, 6, 6, 6)
+            };
+
+            string safeText = text ?? "";
+            float scrollTextWidth = outerRect.width - 16f;
+            float textHeight = textStyle.CalcHeight(new GUIContent(safeText), scrollTextWidth);
+            bool needsScroll = (textHeight + 10f) > outerRect.height;
+            float viewWidth = needsScroll ? scrollTextWidth : outerRect.width;
+            float contentHeight = needsScroll ? textHeight + 10f : outerRect.height;
+
+            if (contentHeight > lastContentHeight && lastContentHeight > 0f)
+            {
+                scrollPos.y = Mathf.Max(0f, contentHeight - outerRect.height);
+            }
+            lastContentHeight = contentHeight;
+
+            Rect viewRect = new Rect(0f, 0f, viewWidth, contentHeight);
+            Widgets.BeginScrollView(outerRect, ref scrollPos, viewRect);
+
+            GUI.SetNextControlName(controlName);
+            if (focusControl)
+            {
+                GUI.FocusControl(controlName);
+            }
+
+            string result = GUI.TextArea(new Rect(0f, 0f, viewWidth, contentHeight), safeText, MaxChatInputLength, textStyle);
+            Widgets.EndScrollView();
+
+            return result;
+        }
     }
 }

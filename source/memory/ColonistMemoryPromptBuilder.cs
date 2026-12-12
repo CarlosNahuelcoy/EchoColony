@@ -346,7 +346,7 @@ namespace EchoColony
             HealthPromptClassifier.AppendInjuries(hediffs, conditions);
             HealthPromptClassifier.AppendProstheticsAndMissingParts(pawn, hediffs, conditions);
             HealthPromptClassifier.AppendImplants(hediffs, conditions);
-            HealthPromptClassifier.AppendAddictionsAndWithdrawals(hediffs, conditions);
+            HealthPromptClassifier.AppendAddictionsAndWithdrawals(pawn, hediffs, conditions);
             HealthPromptClassifier.AppendDiseasesAndInfections(hediffs, conditions);
 
             // 3. Añadir directivas conductuales para la actuación del LLM

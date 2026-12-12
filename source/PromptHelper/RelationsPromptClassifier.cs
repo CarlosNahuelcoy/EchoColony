@@ -132,11 +132,13 @@ namespace EchoColony
         /// </summary>
         public static string GetOpinionLabel(int opinion)
         {
-            if (opinion >= 60) return "very close";
-            if (opinion >= 30) return "friendly";
-            if (opinion <= -60) return "despises";
-            if (opinion <= -30) return "dislikes";
-            return "neutral";
+            if (opinion >= 80) return "adores (deep bond)";
+            if (opinion >= 50) return "very close / fond";
+            if (opinion >= 20) return "friendly / likes";
+            if (opinion <= -80) return "loathes / bitter enemy";
+            if (opinion <= -50) return "hostile / strongly resents";
+            if (opinion <= -20) return "dislikes / wary";
+            return "neutral / polite distance";
         }
 
         // ── Métodos Auxiliares ───────────────────────────────────────────────────

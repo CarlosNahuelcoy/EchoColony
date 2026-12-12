@@ -17,6 +17,10 @@
     <li IfModActive="Ludeon.RimWorld.Anomaly">Mods/Anomaly</li>
     <li IfModActive="Ludeon.RimWorld.Odyssey">Mods/Odyssey</li>
     <li IfModActive="vat.epoeforked">Mods/EPOE</li>
+    <li IfModActive="redmattis.bigsmall.core">Mods/BigAndSmall</li>
+    <li IfModActive="redmattis.bigsmall">Mods/BigAndSmallRaces</li>
+    <li IfModActive="redmattis.morexenos">Mods/BigAndSmallMoreXenos</li>
+    <li IfModActive="sarg.alphagenes">Mods/AlphaGenes</li>
   </v1.6>
   <v1.7>
     <li>/</li>
@@ -28,5 +32,9 @@
     <li IfModActive="Ludeon.RimWorld.Anomaly">Mods/Anomaly</li>
     <li IfModActive="Ludeon.RimWorld.Odyssey">Mods/Odyssey</li>
     <li IfModActive="vat.epoeforked">Mods/EPOE</li>
+    <li IfModActive="redmattis.bigsmall.core">Mods/BigAndSmall</li>
+    <li IfModActive="redmattis.bigsmall">Mods/BigAndSmallRaces</li>
+    <li IfModActive="redmattis.morexenos">Mods/BigAndSmallMoreXenos</li>
+    <li IfModActive="sarg.alphagenes">Mods/AlphaGenes</li>
   </v1.7>
 </loadFolders>

@@ -32,6 +32,8 @@ namespace EchoColony
     public class MainTabWindow_StorytellerChat : Window
     {
         private Vector2 scrollPos = Vector2.zero;
+        private Vector2 inputScrollPos = Vector2.zero;
+        private float lastInputContentHeight = 0f;
         private readonly ChatHeightCache heightCache = new ChatHeightCache();
         private string input = "";
         private string lastUserMessage = "";
@@ -65,11 +67,13 @@ namespace EchoColony
 
         public MainTabWindow_StorytellerChat()
         {
-            this.closeOnClickedOutside = true;
+            this.closeOnClickedOutside = false;
             this.doCloseX = true;
-            this.absorbInputAroundWindow = true;
+            this.absorbInputAroundWindow = false;
             this.forcePause = true;
             this.closeOnAccept = false;
+            this.preventCameraMotion = false;
+            this.draggable = true;
 
             forceScrollToBottom = true;
             currentStoryteller = Find.Storyteller;
@@ -136,6 +140,9 @@ namespace EchoColony
 
         public override void DoWindowContents(Rect inRect)
         {
+            bool savedWordWrap = Text.WordWrap;
+            TextAnchor savedAnchor = Text.Anchor;
+
             // Portrait and title
             Rect portraitRect = new Rect(0f, 0f, 60f, 60f);
             if (storytellerPortrait != null)
@@ -203,23 +210,20 @@ namespace EchoColony
 
             // Input field
             Rect inputRect = new Rect(0, inRect.height - 60f, inRect.width - 110f, 50f);
-            GUI.SetNextControlName("StorytellerInput");
-            
+
             // Only while this window is on top: otherwise it steals the keyboard focus every frame
             // from the "Customize" prompt editor opened over it, and nothing can be typed there.
-            if (editingIndex == -1 && !waitingForResponse &&
+            bool shouldFocus = editingIndex == -1 && !waitingForResponse &&
                 (sendRequestedViaEnter || (Event.current.type == EventType.Layout && input.NullOrEmpty())) &&
-                Find.WindowStack.Windows.LastOrDefault() == this)
-            {
-                GUI.FocusControl("StorytellerInput");
-            }
+                Find.WindowStack.Windows.LastOrDefault() == this;
 
-            var textStyle = new GUIStyle(GUI.skin.textArea)
-            {
-                fontSize = 14,
-                padding = new RectOffset(6, 6, 6, 6)
-            };
-            input = GUI.TextArea(inputRect, input, PromptTextArea.MaxChatInputLength, textStyle);
+            input = PromptTextArea.DrawScrollableChatInput(
+                inputRect,
+                input,
+                "StorytellerInput",
+                ref inputScrollPos,
+                ref lastInputContentHeight,
+                shouldFocus);
 
             // Send button
             Rect sendRect = new Rect(inRect.width - 100f, inRect.height - 60f, 100f, 30f);
@@ -250,6 +254,9 @@ namespace EchoColony
             {
                 Find.WindowStack.Add(new StorytellerPromptEditor(currentStoryteller));
             }
+
+            Text.WordWrap = savedWordWrap;
+            Text.Anchor = savedAnchor;
         }
 
         private void DrawMessage(Rect rect, string msg, int index, float viewWidth)
@@ -419,6 +426,8 @@ namespace EchoColony
                 
             string userMessage = input.Trim();
             input = "";
+            inputScrollPos = Vector2.zero;
+            lastInputContentHeight = 0f;
             lastUserMessage = userMessage;
 
             AddUserMessage(userMessage);

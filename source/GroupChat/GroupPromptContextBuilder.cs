@@ -38,24 +38,27 @@ namespace EchoColony
             AppendIdentity(sb, speaker, group);
 
             // 2. Character context (compact — groups don't need the full individual prompt)
-            AppendCharacterContext(sb, speaker, group);
+            AppendCharacterContext(sb, speaker);
 
-            // 3. Ideology (important — colonists should reflect their beliefs)
+            // 3. Other participants in the conversation (xenotype, appearance, attire, reaction)
+            AppendGroupParticipants(sb, speaker, group);
+
+            // 4. Ideology (important — colonists should reflect their beliefs)
             AppendIdeology(sb, speaker);
 
-            // 4. Custom prompts (global + per-pawn overrides)
+            // 5. Custom prompts (global + per-pawn overrides)
             AppendCustomPrompts(sb, speaker);
 
-            // 5. NEW: Verified colony history — only source of past events
+            // 6. NEW: Verified colony history — only source of past events
             AppendVerifiedTales(sb, speaker, group);
 
-            // 6. Recent memories from individual and group chats
+            // 7. Recent memories from individual and group chats
             AppendMemories(sb, speaker);
 
-            // 7. The actual conversation happening right now
+            // 8. The actual conversation happening right now
             AppendConversationHistory(sb, recentHistory, currentConversation, userMessage, isFirstTurn, speaker);
 
-            // 8. Final instruction — explicit, no room for misinterpretation
+            // 9. Final instruction — explicit, no room for misinterpretation
             AppendResponseInstruction(sb, speaker, group, isFirstTurn, isLateJoiner);
 
             return sb.ToString().Trim();
@@ -91,7 +94,7 @@ namespace EchoColony
 
         // ── 2. Character context ─────────────────────────────────────────────────
 
-        private static void AppendCharacterContext(StringBuilder sb, Pawn speaker, List<Pawn> group)
+        private static void AppendCharacterContext(StringBuilder sb, Pawn speaker)
         {
             sb.AppendLine("# Your character:");
 
@@ -105,6 +108,14 @@ namespace EchoColony
             sb.AppendLine(BuildBackstory(speaker));
 
             sb.AppendLine(UtilsPromptHelpers.BuildTraits(speaker));
+
+            // Biotech genetics info (Xenotipo, rasgos genéticos prominentes, habilidades, necesidades e instintos)
+            if (ModsConfig.BiotechActive)
+            {
+                string geneticInfo = GenePromptClassifier.BuildGeneticsInfo(speaker);
+                if (!string.IsNullOrWhiteSpace(geneticInfo))
+                    sb.AppendLine(geneticInfo);
+            }
 
             string healthInfo = BuildOptimizedHealthDetails(speaker);
             if (!string.IsNullOrWhiteSpace(healthInfo))
@@ -120,9 +131,68 @@ namespace EchoColony
             string activity = speaker.jobs?.curDriver?.GetReport() ?? "idle";
             sb.AppendLine($"Currently: {activity}");
 
-            var relations = GetGroupRelations(speaker, group);
-            if (relations.Any())
-                sb.AppendLine($"Relations in group: {string.Join("; ", relations)}");
+            // Auto-percepción de vestimenta / pudor / desnudez
+            string clothingStatus = ClothingPromptClassifier.GetSelfClothingPerception(speaker);
+            if (!string.IsNullOrEmpty(clothingStatus))
+                sb.AppendLine(clothingStatus);
+
+            sb.AppendLine();
+        }
+
+        // ── 3. Other participants in the group ───────────────────────────────────
+
+        private static void AppendGroupParticipants(StringBuilder sb, Pawn speaker, List<Pawn> group)
+        {
+            var others = group.Where(p => p != null && p != speaker).Take(6).ToList();
+            if (!others.Any()) return;
+
+            sb.AppendLine("# Other participants present in the conversation:");
+
+            foreach (var other in others)
+            {
+                var sbOther = new StringBuilder();
+
+                // 1. Relación y opinión
+                string relInfo = GetOtherPawnRelationInfo(speaker, other);
+                sbOther.Append($"- {other.LabelShort}");
+                if (!string.IsNullOrEmpty(relInfo))
+                    sbOther.Append($" ({relInfo})");
+
+                // 2. Xenotipo (Biotech)
+                if (ModsConfig.BiotechActive && other.genes != null)
+                {
+                    string xenoLabel = GenePromptClassifier.GetPawnXenotypeLabel(other);
+                    if (!string.IsNullOrEmpty(xenoLabel))
+                        sbOther.Append($" [Xenotype: {xenoLabel}]");
+                }
+
+                // 3. Apariencia física y atractivo
+                string appearance = UtilsPromptHelpers.GetPawnAppearanceSummary(other);
+                if (!string.IsNullOrEmpty(appearance))
+                    sbOther.Append($" [Appearance: {appearance}]");
+
+                string attractiveness = UtilsPromptHelpers.GetPawnAttractivenessSummary(other);
+                if (!string.IsNullOrEmpty(attractiveness))
+                    sbOther.Append($" {attractiveness}");
+
+                // 4. Atuendo / desnudez visible de 'other'
+                var cov = ClothingPromptClassifier.GetCoverage(other);
+                if (cov.IsCompletelyNude)
+                    sbOther.Append(" (EXPOSED: Completely naked!)");
+                else if (cov.IsBareChestedWithPants)
+                    sbOther.Append(" (Bare-chested)");
+                else if (cov.IsShirtOnlyNoPants)
+                    sbOther.Append(" (EXPOSED: No pants!)");
+
+                sb.AppendLine(sbOther.ToString());
+
+                // 5. Reacción social / moral del hablante ante la ropa o desnudez del otro
+                string clothingReaction = ClothingPromptClassifier.GetSocialClothingReaction(speaker, other);
+                if (!string.IsNullOrEmpty(clothingReaction))
+                {
+                    sb.AppendLine($"  * {clothingReaction}");
+                }
+            }
 
             sb.AppendLine();
         }
@@ -350,6 +420,18 @@ namespace EchoColony
                 if (!string.IsNullOrEmpty(threats))
                     sb.AppendLine($"Current situation: {threats}");
             }
+
+            // Directiva conductual si el hablante tiene un estado relevante de vestimenta/desnudez
+            string clothingStatus = ClothingPromptClassifier.GetSelfClothingPerception(speaker);
+            if (!string.IsNullOrEmpty(clothingStatus))
+            {
+                int dashIdx = clothingStatus.IndexOf('—');
+                if (dashIdx >= 0 && dashIdx < clothingStatus.Length - 1)
+                {
+                    string hintText = clothingStatus.Substring(dashIdx + 1).Trim().TrimEnd(']');
+                    sb.AppendLine($"Attire behavior: {hintText}");
+                }
+            }
         }
 
         // ── Support methods ──────────────────────────────────────────────────────
@@ -392,34 +474,30 @@ namespace EchoColony
                 .ToList();
         }
 
-        private static List<string> GetGroupRelations(Pawn speaker, List<Pawn> group)
+        private static string GetOtherPawnRelationInfo(Pawn speaker, Pawn other)
         {
-            var result = new List<string>();
-            if (speaker.relations == null) return result;
+            if (speaker.relations == null) return string.Empty;
 
-            foreach (var other in group.Where(p => p != speaker).Take(6))
+            int opinionAB = speaker.relations.OpinionOf(other);
+            int opinionBA = other.relations != null ? other.relations.OpinionOf(speaker) : 0;
+
+            var relDefs = speaker.GetRelations(other).ToList();
+            string roleLabel = RelationsPromptClassifier.GetRoleLabel(relDefs, other);
+            string familyTone = RelationsPromptClassifier.GetFamilyTone(speaker, other, relDefs, opinionAB, opinionBA);
+            string opinionLabel = RelationsPromptClassifier.GetOpinionLabel(opinionAB);
+
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(roleLabel))
+                parts.Add(roleLabel);
+
+            if (!string.IsNullOrEmpty(familyTone))
             {
-                int opinionAB = speaker.relations.OpinionOf(other);
-                int opinionBA = other.relations != null ? other.relations.OpinionOf(speaker) : 0;
-
-                var relDefs = speaker.GetRelations(other).ToList();
-
-                // 1. Llamada a la clase unificada
-                string familyTone = RelationsPromptClassifier.GetFamilyTone(speaker, other, relDefs, opinionAB, opinionBA);
-                string opinionLabel = RelationsPromptClassifier.GetOpinionLabel(opinionAB);
-
-                // 2. Formato limpio para la lista de miembros del grupo
-                if (!string.IsNullOrEmpty(familyTone))
-                {
-                    string cleanTone = familyTone.Replace("[TONE: ", "").Replace("]", "").TrimEnd('.');
-                    result.Add($"{other.LabelShort}: {cleanTone}, opinion is {opinionLabel}");
-                }
-                else
-                {
-                    result.Add($"{other.LabelShort}: opinion is {opinionLabel}");
-                }
+                string cleanTone = familyTone.Replace("[TONE: ", "").Replace("]", "").TrimEnd('.');
+                parts.Add(cleanTone);
             }
-            return result;
+
+            parts.Add($"opinion is {opinionLabel}");
+            return string.Join(", ", parts);
         }
 
         private static List<string> GetKeyBeliefs(List<Precept> precepts)
@@ -554,7 +632,7 @@ namespace EchoColony
             HealthPromptClassifier.AppendImplants(hediffs, healthStatus);
 
             // 5. Addictions and Withdrawals
-            HealthPromptClassifier.AppendAddictionsAndWithdrawals(hediffs, healthStatus);
+            HealthPromptClassifier.AppendAddictionsAndWithdrawals(pawn, hediffs, healthStatus);
 
             // 6. Wounds / Diseases / Infections (Treatable Conditions)
             HealthPromptClassifier.AppendDiseasesAndInfections(hediffs, healthStatus);

@@ -249,7 +249,7 @@ namespace EchoColony
             Widgets.DrawBox(scrollOuterRect);
 
             Rect scrollViewRect = scrollOuterRect.ContractedBy(4f);
-            float textWidth     = scrollViewRect.width - 16f;
+            float scrollTextWidth = scrollViewRect.width - 16f;
 
             GUIStyle tempStyle = new GUIStyle(GUI.skin.textArea)
             {
@@ -257,9 +257,11 @@ namespace EchoColony
                 fontSize = 14,
                 padding  = new RectOffset(6, 6, 6, 6),
             };
-            float textContentHeight = tempStyle.CalcHeight(new GUIContent(tempPrompt), textWidth);
-            float contentHeight     = Mathf.Max(textContentHeight + 40f, scrollViewRect.height + 50f);
-            Rect viewRect           = new Rect(0f, 0f, textWidth, contentHeight);
+            float textContentHeight = tempStyle.CalcHeight(new GUIContent(tempPrompt), scrollTextWidth);
+            bool  needsScroll       = (textContentHeight + 20f) > scrollViewRect.height;
+            float textWidth         = needsScroll ? scrollTextWidth : scrollViewRect.width;
+            float contentHeight     = needsScroll ? textContentHeight + 20f : scrollViewRect.height;
+            Rect  viewRect          = new Rect(0f, 0f, textWidth, contentHeight);
 
             Widgets.BeginScrollView(scrollViewRect, ref scroll, viewRect);
 
@@ -271,7 +273,7 @@ namespace EchoColony
                 fontSize         = 14,
             };
             GUI.SetNextControlName("PromptTextArea");
-            tempPrompt = GUI.TextArea(new Rect(0f, 0f, textWidth, contentHeight - 20f), tempPrompt, style);
+            tempPrompt = GUI.TextArea(new Rect(0f, 0f, textWidth, contentHeight), tempPrompt, style);
             PromptTextArea.SwallowEnterIfFocused("PromptTextArea");
 
             Widgets.EndScrollView();

@@ -209,43 +209,7 @@ namespace EchoColony
 
         private static string BuildColonyTalesSection()
         {
-            if (Find.TaleManager == null) return "";
-
-            var tales = new List<string>();
-
-            try
-            {
-                // Pull the most recent tales from any pawn in the colony
-                var colonists = Find.CurrentMap?.mapPawns?.FreeColonists?.ToList()
-                             ?? new List<Pawn>();
-
-                var recentTales = Find.TaleManager.AllTalesListForReading
-                    .Where(t => t != null)
-                    .OrderByDescending(t => t.date)
-                    .Take(30) // scan the 30 most recent, take best 5
-                    .ToList();
-
-                foreach (var tale in recentTales)
-                {
-                    if (tales.Count >= 5) break;
-
-                    string text = null;
-                    try
-                    {
-                        text = TaleTextGenerator.GenerateTextFromTale(
-                            TextGenerationPurpose.ArtDescription, tale, tale.id,
-                            (RulePackDef)null, null, null);
-                    }
-                    catch { continue; }
-
-                    if (string.IsNullOrWhiteSpace(text)) continue;
-                    text = System.Text.RegularExpressions.Regex.Replace(text, @"<[^>]+>", "").Trim();
-                    if (!string.IsNullOrWhiteSpace(text))
-                        tales.Add(text);
-                }
-            }
-            catch { return ""; }
-
+            var tales = TalesCache.GetColonyTales(5);
             if (!tales.Any()) return "";
 
             var sb = new StringBuilder();

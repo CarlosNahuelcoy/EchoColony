@@ -36,7 +36,9 @@ namespace EchoColony.Factions
         private bool    waitingForResponse  = false;
         private bool    forceScrollToBottom = false;
         private bool    sendRequestedViaEnter = false;
-        private Vector2 scrollPos           = Vector2.zero;
+        private Vector2 scrollPos              = Vector2.zero;
+        private Vector2 inputScrollPos         = Vector2.zero;
+        private float   lastInputContentHeight = 0f;
 
         // ── Layout constants ──────────────────────────────────────────────────────
         private const float PORTRAIT_SIZE      = 80f;
@@ -62,11 +64,13 @@ namespace EchoColony.Factions
             var log = FactionChatGameComponent.Instance?.GetChat(faction, isPlayerMode);
             this.sessionStartIndex = log?.Count ?? 0;
 
-            this.closeOnClickedOutside  = true;
-            this.doCloseX               = true;
-            this.absorbInputAroundWindow = true;
-            this.forcePause             = true;
-            this.closeOnAccept          = false;
+            this.closeOnClickedOutside   = false;
+            this.doCloseX                = true;
+            this.absorbInputAroundWindow = false;
+            this.forcePause              = true;
+            this.closeOnAccept           = false;
+            this.preventCameraMotion     = false;
+            this.draggable               = true;
 
             forceScrollToBottom = true;
         }
@@ -79,6 +83,9 @@ namespace EchoColony.Factions
 
         public override void DoWindowContents(Rect inRect)
         {
+            bool savedWordWrap = Text.WordWrap;
+            TextAnchor savedAnchor = Text.Anchor;
+
             if (cachedChatLog == null || cachedChatLog.Count != chatLog.Count)
                 cachedChatLog = new List<string>(chatLog);
 
@@ -94,6 +101,9 @@ namespace EchoColony.Factions
 
             // Input area
             DrawInputArea(new Rect(0, chatAreaBottom + BOTTOM_MARGIN, inRect.width, INPUT_AREA_HEIGHT));
+
+            Text.WordWrap = savedWordWrap;
+            Text.Anchor   = savedAnchor;
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -378,19 +388,18 @@ namespace EchoColony.Factions
 
             // Text field
             Rect inputRect = new Rect(rect.x, rect.y, rect.width - 110f, rect.height);
-            GUI.SetNextControlName("FactionChatInput");
-
-            if (!waitingForResponse &&
+            bool shouldFocus = !waitingForResponse &&
                 Event.current.type == EventType.Layout &&
-                input.NullOrEmpty())
-                GUI.FocusControl("FactionChatInput");
+                input.NullOrEmpty() &&
+                Find.WindowStack.Windows.LastOrDefault() == this;
 
-            var style = new GUIStyle(GUI.skin.textArea)
-            {
-                fontSize = 14,
-                padding  = new RectOffset(6, 6, 6, 6)
-            };
-            input = GUI.TextArea(inputRect, input, PromptTextArea.MaxChatInputLength, style);
+            input = PromptTextArea.DrawScrollableChatInput(
+                inputRect,
+                input,
+                "FactionChatInput",
+                ref inputScrollPos,
+                ref lastInputContentHeight,
+                shouldFocus);
 
             // Send button
             Rect sendRect  = new Rect(rect.xMax - 100f, rect.y, 100f, rect.height / 2f);
@@ -431,6 +440,8 @@ namespace EchoColony.Factions
 
             string userMsg = input;
             input = "";
+            inputScrollPos = Vector2.zero;
+            lastInputContentHeight = 0f;
 
             // Display name in chat
             string senderLabel = isPlayerMode

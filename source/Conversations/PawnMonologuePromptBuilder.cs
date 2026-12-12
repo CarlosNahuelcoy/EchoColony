@@ -134,6 +134,16 @@ namespace EchoColony.Conversations
 
             sb.AppendLine(GetDetailedStatus(pawn));
 
+            if (ModsConfig.BiotechActive && pawn.genes != null)
+            {
+                string xenoName = pawn.genes.xenotypeName ?? pawn.genes.Xenotype?.label ?? "baseline";
+                if (pawn.genes.Xenotype != XenotypeDefOf.Baseliner || !string.IsNullOrEmpty(pawn.genes.xenotypeName))
+                {
+                    string xenoDesc = GenePromptClassifier.GetXenotypeDescription(pawn);
+                    sb.AppendLine(!string.IsNullOrEmpty(xenoDesc) ? $"Xenotype: {xenoName} ({xenoDesc})" : $"Xenotype: {xenoName}");
+                }
+            }
+
             string backstory = GetBackstorySummary(pawn);
             if (!string.IsNullOrEmpty(backstory))
                 sb.AppendLine($"Background: {backstory}");
