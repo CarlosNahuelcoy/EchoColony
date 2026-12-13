@@ -20,11 +20,8 @@ namespace EchoColony.Conversations
             displayText = text;
         }
 
-#if RW17
         protected override string ToGameStringFromPOV_Worker(Thing pov, bool forceLog)
-#else
-        public override string ToGameStringFromPOV_Worker(Thing pov, bool forceLog)
-#endif
+
             => displayText ?? "";
 
         public new string ToGameStringFromPOV(Thing pov, bool forceLog = false)
