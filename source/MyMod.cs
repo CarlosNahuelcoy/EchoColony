@@ -283,9 +283,17 @@ namespace EchoColony
             DrawSectionHeader(list, "EchoColony.Header_GlobalPrompt".Translate(), new Color(0.7f, 0.9f, 1f));
 
             list.Label("EchoColony.GlobalPrompt".Translate());
-            float areaHeight = 80f;
-            Rect  scrollOut  = list.GetRect(areaHeight);
-            Rect  scrollView = new Rect(0, 0, scrollOut.width - 16f, areaHeight * 2);
+            float areaHeight  = 80f;
+            Rect  scrollOut   = list.GetRect(areaHeight);
+            float scrollWidth = scrollOut.width - 16f;
+            string gPrompt    = Settings.globalPrompt ?? "";
+            float textH       = Mathf.Max(
+                Text.CalcHeight(gPrompt, scrollWidth),
+                GUI.skin.textArea.CalcHeight(new GUIContent(gPrompt), scrollWidth));
+            bool  needsScroll = (textH + 16f) > areaHeight;
+            float viewWidth   = needsScroll ? scrollWidth : scrollOut.width;
+            float viewHeight  = needsScroll ? textH + 16f : areaHeight;
+            Rect  scrollView  = new Rect(0f, 0f, viewWidth, viewHeight);
             Widgets.BeginScrollView(scrollOut, ref scrollPos, scrollView);
             Settings.globalPrompt = PromptTextArea.Draw(scrollView, Settings.globalPrompt, "EchoGlobalPromptArea");
             Widgets.EndScrollView();
@@ -336,6 +344,7 @@ namespace EchoColony
                 if (Settings.enableDivineActions)           DrawActionsDebugTools(list);
                 if (Settings.IsSpontaneousMessagesActive())  DrawSpontaneousMessagesDebugTools(list);
                 DrawTalesDebugTools(list);
+                DrawGeneDebugTools(list);
             }
 
             list.End();
@@ -876,8 +885,14 @@ namespace EchoColony
             list.Label("EchoColony.ConvGlobalPromptLabel".Translate(), tooltip: "EchoColony.ConvGlobalPromptTooltip".Translate());
             const float promptHeight = 72f;
             Rect promptOuter = list.GetRect(promptHeight + 4f);
-            Rect promptView  = new Rect(0f, 0f, promptOuter.width - 16f,
-                Mathf.Max(promptHeight, Text.CalcHeight(Settings.conversationGlobalPrompt, promptOuter.width - 20f)));
+            float convScrollW = promptOuter.width - 16f;
+            string cPrompt    = Settings.conversationGlobalPrompt ?? "";
+            float convTextH   = Mathf.Max(
+                Text.CalcHeight(cPrompt, convScrollW),
+                GUI.skin.textArea.CalcHeight(new GUIContent(cPrompt), convScrollW));
+            bool  convNeedsScroll = (convTextH + 16f) > promptHeight;
+            Rect promptView  = new Rect(0f, 0f, convNeedsScroll ? convScrollW : promptOuter.width,
+                convNeedsScroll ? convTextH + 16f : promptHeight);
             Widgets.BeginScrollView(promptOuter, ref convPromptScroll, promptView);
             Settings.conversationGlobalPrompt = PromptTextArea.Draw(new Rect(0f, 0f, promptView.width, promptView.height), Settings.conversationGlobalPrompt, "EchoConvGlobalPromptArea");
             Widgets.EndScrollView();
@@ -1148,6 +1163,21 @@ namespace EchoColony
                     Messages.Message("EchoColony.DebugTalesWriteError".Translate(ex.Message), MessageTypeDefOf.RejectInput);
                     Log.Error($"[EchoColony] Tales debug write error: {ex.Message}");
                 }
+            }
+        }
+
+        private void DrawGeneDebugTools(Listing_Standard list)
+        {
+            if (!ModsConfig.BiotechActive) return;
+
+            list.Gap();
+            GUI.color = new Color(0.8f, 1f, 0.8f);
+            list.Label("EchoColony.DebugGenesClassification".Translate());
+            GUI.color = Color.white;
+
+            if (list.ButtonText("EchoColony.DebugExportGenes".Translate()))
+            {
+                GenePromptClassifier.ExportAllGenesClassificationDebug();
             }
         }
 

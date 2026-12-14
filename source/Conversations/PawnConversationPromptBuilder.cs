@@ -297,9 +297,20 @@ namespace EchoColony.Conversations
 
             sb.AppendLine(GetDetailedStatus(pawn));
 
-            string xenoInfo = GetXenotypeInfo(pawn);
-            if (!string.IsNullOrEmpty(xenoInfo))
-                sb.AppendLine(xenoInfo);
+            if (ModsConfig.BiotechActive && pawn.genes != null)
+            {
+                string xenoInfo = GenePromptClassifier.GetXenotypeInfo(pawn);
+                if (!string.IsNullOrEmpty(xenoInfo))
+                    sb.AppendLine(xenoInfo);
+            }
+
+            string appearanceInfo = GetAppearanceInfo(pawn);
+            if (!string.IsNullOrEmpty(appearanceInfo))
+                sb.AppendLine(appearanceInfo);
+
+            string clothingStatus = ClothingPromptClassifier.GetSelfClothingPerception(pawn);
+            if (!string.IsNullOrEmpty(clothingStatus))
+                sb.AppendLine(clothingStatus);
 
             string backstory = GetBackstorySummary(pawn);
             if (!string.IsNullOrEmpty(backstory))
@@ -359,6 +370,20 @@ namespace EchoColony.Conversations
             float rest = pawn.needs?.rest?.CurLevel ?? 1f;
             if (rest < 0.15f)      sb.AppendLine("Rest: Exhausted — slow or irritable.");
             else if (rest < 0.3f)  sb.AppendLine("Rest: Very tired.");
+
+            var hemogenDef = DefDatabase<NeedDef>.GetNamedSilentFail("Hemogen");
+            if (hemogenDef != null)
+            {
+                var hemogenNeed = pawn.needs?.TryGetNeed(hemogenDef);
+                if (hemogenNeed != null)
+                {
+                    float level = hemogenNeed.CurLevelPercentage;
+                    string hemDesc = level < 0.2f ? "Hemogen: CRITICALLY low — needs blood urgently."
+                                   : level < 0.5f ? "Hemogen: Low — needs blood soon."
+                                   : "Hemogen: Satisfied (requires blood to survive).";
+                    sb.AppendLine(hemDesc);
+                }
+            }
 
             string drugState = GetDrugState(pawn);
             if (!string.IsNullOrEmpty(drugState))
@@ -468,6 +493,14 @@ namespace EchoColony.Conversations
             string powerDynamic = GetPowerDynamic(a, b);
             if (!string.IsNullOrEmpty(powerDynamic))
                 sb.AppendLine(powerDynamic);
+
+            string clothingReactionAB = ClothingPromptClassifier.GetSocialClothingReaction(a, b);
+            if (!string.IsNullOrEmpty(clothingReactionAB))
+                sb.AppendLine(clothingReactionAB);
+
+            string clothingReactionBA = ClothingPromptClassifier.GetSocialClothingReaction(b, a);
+            if (!string.IsNullOrEmpty(clothingReactionBA))
+                sb.AppendLine(clothingReactionBA);
 
             return sb.ToString();
         }
@@ -759,49 +792,19 @@ namespace EchoColony.Conversations
             return pawn.IsFreeColonist ? "Status: Free colonist" : "Status: Colony member";
         }
 
-        private static string GetXenotypeInfo(Pawn pawn)
+        private static string GetAppearanceInfo(Pawn pawn)
         {
-            if (!ModsConfig.BiotechActive || pawn.genes == null) return null;
+            var parts = new List<string>();
 
-            string xenoName = pawn.genes.xenotypeName ?? pawn.genes.Xenotype?.label ?? "baseline";
-            if (pawn.genes.Xenotype == XenotypeDefOf.Baseliner && string.IsNullOrEmpty(pawn.genes.xenotypeName))
-                return null;
+            string attractiveness = UtilsPromptHelpers.GetPawnAttractivenessSummary(pawn);
+            if (!string.IsNullOrEmpty(attractiveness))
+                parts.Add($"Attractiveness: {attractiveness}");
 
-            var parts = new List<string> { $"Xenotype: {xenoName}" };
+            string appearance = UtilsPromptHelpers.GetPawnAppearanceSummary(pawn);
+            if (!string.IsNullOrEmpty(appearance))
+                parts.Add($"Appearance: {appearance}");
 
-            if (pawn.genes.Xenotype != null && pawn.genes.Xenotype != XenotypeDefOf.Baseliner)
-            {
-                string desc = CleanXmlTags(pawn.genes.Xenotype.description ?? "");
-                if (desc.Length > 100) desc = desc.Substring(0, 97) + "...";
-                if (!string.IsNullOrEmpty(desc)) parts.Add($"({desc})");
-            }
-
-            var hemogenDef = DefDatabase<NeedDef>.GetNamedSilentFail("Hemogen");
-            if (hemogenDef != null)
-            {
-                var hemogenNeed = pawn.needs?.TryGetNeed(hemogenDef);
-                if (hemogenNeed != null)
-                {
-                    float level = hemogenNeed.CurLevelPercentage;
-                    string hemDesc = level < 0.2f ? "CRITICALLY low hemogen — needs blood urgently"
-                                   : level < 0.5f ? "low hemogen — needs blood soon"
-                                   : "requires blood (hemogen) to survive";
-                    parts.Add(hemDesc);
-                }
-            }
-
-            var appearGenes = pawn.genes?.GenesListForReading?
-                .Where(g => g.Active && g.def.displayCategory != null &&
-                    (g.def.displayCategory.defName == "Cosmetic" ||
-                     g.def.displayCategory.defName == "Skin" ||
-                     g.def.displayCategory.defName == "Body"))
-                .Select(g => g.def.label)
-                .Take(3).ToList();
-
-            if (appearGenes != null && appearGenes.Any())
-                parts.Add($"Appearance: {string.Join(", ", appearGenes)}");
-
-            return string.Join(" | ", parts);
+            return parts.Any() ? string.Join(" | ", parts) : null;
         }
 
         private static string GetBackstorySummary(Pawn pawn)

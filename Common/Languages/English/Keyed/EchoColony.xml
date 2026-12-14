@@ -626,10 +626,51 @@ Memories are automatically generated during conversations and help the colonist 
   <EchoColony.DebugTalesExported>EchoColony: Tales exported to {0}</EchoColony.DebugTalesExported>
   <EchoColony.DebugTalesWriteError>EchoColony: Error writing file — {0}</EchoColony.DebugTalesWriteError>
   <EchoColony.MemoryEnabledMessage>EchoColony: Memory system enabled - future conversations will be remembered</EchoColony.MemoryEnabledMessage>
+  <EchoColony.DebugGenesClassification>Genes Classification:</EchoColony.DebugGenesClassification>
+  <EchoColony.DebugExportGenes>🧬 Export All Genes to TXT</EchoColony.DebugExportGenes>
+  <EchoColony.DebugGenesExported>EchoColony: Genes classification exported to {0}</EchoColony.DebugGenesExported>
+  <EchoColony.DebugGenesWriteError>EchoColony: Error writing genes debug file — {0}</EchoColony.DebugGenesWriteError>
+  <EchoColony.BiotechRequired>Biotech expansion is required</EchoColony.BiotechRequired>
   <EchoColony.AllMemoriesDeleted>EchoColony: Existing memories deleted</EchoColony.AllMemoriesDeleted>
   <EchoColony.MemoryManagerUnavailable>MemoryManager not available</EchoColony.MemoryManagerUnavailable>
   <EchoColony.MemoryCheckOk>EchoColony: System working correctly</EchoColony.MemoryCheckOk>
   <EchoColony.MemoryCheckProblems>EchoColony: Problems detected</EchoColony.MemoryCheckProblems>
   <EchoColony.DebugActionsListed>Listed {0} actions in log</EchoColony.DebugActionsListed>
 
+  <!-- ===== Appearance & Attractiveness Summary ===== -->
+  <EchoColony.Attractiveness_AngelicBeauty>angelic beauty</EchoColony.Attractiveness_AngelicBeauty>
+  <EchoColony.Attractiveness_ExceptionallyBeautiful>exceptionally beautiful</EchoColony.Attractiveness_ExceptionallyBeautiful>
+  <EchoColony.Attractiveness_Attractive>attractive</EchoColony.Attractiveness_Attractive>
+  <EchoColony.Attractiveness_Unattractive>unattractive</EchoColony.Attractiveness_Unattractive>
+  <EchoColony.Attractiveness_Hideous>hideous</EchoColony.Attractiveness_Hideous>
+  <EchoColony.Attractiveness_Repulsive>repulsive</EchoColony.Attractiveness_Repulsive>
+
+  <EchoColony.Appearance_Bald>bald</EchoColony.Appearance_Bald>
+  <EchoColony.Appearance_HairWithStyle>{0} ({1})</EchoColony.Appearance_HairWithStyle>
+  <EchoColony.Appearance_HairColorOnly>{0} hair</EchoColony.Appearance_HairColorOnly>
+  <EchoColony.Appearance_HairStyleOnly>{0}</EchoColony.Appearance_HairStyleOnly>
+
+  <EchoColony.Color_Black>black</EchoColony.Color_Black>
+  <EchoColony.Color_Red>red</EchoColony.Color_Red>
+  <EchoColony.Color_Blonde>blonde</EchoColony.Color_Blonde>
+  <EchoColony.Color_Brown>brown</EchoColony.Color_Brown>
+  <EchoColony.Color_Gray>gray</EchoColony.Color_Gray>
+  <EchoColony.Color_WhiteGray>white/gray</EchoColony.Color_WhiteGray>
+  <EchoColony.Color_Dark>dark</EchoColony.Color_Dark>
+
+  <EchoColony.Skin_Fair>fair skin</EchoColony.Skin_Fair>
+  <EchoColony.Skin_Light>light skin</EchoColony.Skin_Light>
+  <EchoColony.Skin_Tan>tan skin</EchoColony.Skin_Tan>
+  <EchoColony.Skin_Brown>brown skin</EchoColony.Skin_Brown>
+  <EchoColony.Skin_Dark>dark skin</EchoColony.Skin_Dark>
+
+  <EchoColony.Build_Slender>slender build</EchoColony.Build_Slender>
+  <EchoColony.Build_Muscular>muscular/heavy build</EchoColony.Build_Muscular>
+  <EchoColony.Build_Heavyset>stocky/heavyset build</EchoColony.Build_Heavyset>
+
+  <EchoColony.Appearance_VisiblyPregnant>visibly pregnant</EchoColony.Appearance_VisiblyPregnant>
+  <EchoColony.Appearance_HeavilyPregnant>heavily pregnant</EchoColony.Appearance_HeavilyPregnant>
+  <EchoColony.Appearance_MissingEye>missing an eye</EchoColony.Appearance_MissingEye>
+  <EchoColony.Appearance_BlindBothMissing>blind (both eyes missing)</EchoColony.Appearance_BlindBothMissing>
+  <EchoColony.Appearance_MissingPart>missing {0}</EchoColony.Appearance_MissingPart>
 </LanguageData>

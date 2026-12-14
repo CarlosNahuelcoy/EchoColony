@@ -81,7 +81,7 @@ namespace EchoColony
 
             Rect scrollViewRect = scrollOuterRect.ContractedBy(4f);
             
-            float textWidth = scrollViewRect.width - 16f;
+            float scrollTextWidth = scrollViewRect.width - 16f;
             float minHeight = scrollViewRect.height;
             
             GUIStyle tempStyle = new GUIStyle(GUI.skin.textArea);
@@ -89,14 +89,16 @@ namespace EchoColony
             tempStyle.fontSize = 14;
             tempStyle.padding = new RectOffset(6, 6, 6, 6);
             
-            float textContentHeight = tempStyle.CalcHeight(new GUIContent(tempPrompt), textWidth);
-            float contentHeight = Mathf.Max(textContentHeight + 40f, minHeight + 50f);
+            float textContentHeight = tempStyle.CalcHeight(new GUIContent(tempPrompt ?? ""), scrollTextWidth);
+            bool needsScroll = (textContentHeight + 20f) > minHeight;
+            float textWidth = needsScroll ? scrollTextWidth : scrollViewRect.width;
+            float contentHeight = needsScroll ? textContentHeight + 20f : minHeight;
 
             Rect viewRect = new Rect(0f, 0f, textWidth, contentHeight);
 
             Widgets.BeginScrollView(scrollViewRect, ref scroll, viewRect);
 
-            Rect textAreaRect = new Rect(0f, 0f, textWidth, contentHeight - 20f);
+            Rect textAreaRect = new Rect(0f, 0f, textWidth, contentHeight);
             GUI.SetNextControlName("PromptTextArea");
 
             GUIStyle style = new GUIStyle(GUI.skin.textArea);

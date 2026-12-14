@@ -18,6 +18,8 @@ namespace EchoColony
         private GroupChatSession session;
         private Vector2     scrollPos             = Vector2.zero;
         private Vector2     participantsScrollPos = Vector2.zero;
+        private Vector2     inputScrollPos        = Vector2.zero;
+        private float       lastInputContentHeight = 0f;
         private string      userMessage           = "";
         private bool        sendRequestedViaEnter = false;
         private bool        showParticipantManagement = false;
@@ -78,11 +80,13 @@ namespace EchoColony
 
             BuildColorCache(this.participants);
 
-            this.doCloseX               = true;
-            this.forcePause             = true;
-            this.absorbInputAroundWindow = true;
-            this.closeOnClickedOutside  = true;
-            this.closeOnAccept          = false;
+            this.doCloseX                = true;
+            this.forcePause              = true;
+            this.absorbInputAroundWindow = false;
+            this.closeOnClickedOutside   = false;
+            this.closeOnAccept           = false;
+            this.preventCameraMotion     = false;
+            this.draggable               = true;
         }
 
         // ── Color helpers ────────────────────────────────────────────────────────
@@ -482,12 +486,12 @@ namespace EchoColony
             }
 
             Rect inputRect = new Rect(10f, y, inRect.width - btnW - gap - 20f, 60f);
-            GUI.SetNextControlName("GroupChatInput");
-            userMessage = GUI.TextArea(inputRect, userMessage, PromptTextArea.MaxChatInputLength, new GUIStyle(GUI.skin.textArea)
-            {
-                fontSize = 14,
-                padding  = new RectOffset(6, 6, 6, 6)
-            });
+            userMessage = PromptTextArea.DrawScrollableChatInput(
+                inputRect,
+                userMessage,
+                "GroupChatInput",
+                ref inputScrollPos,
+                ref lastInputContentHeight);
 
             Rect sendRect = new Rect(inputRect.xMax + gap, y, btnW, 60f);
             bool clicked  = Widgets.ButtonText(sendRect, "EchoColony.GCWSend".Translate());
@@ -497,8 +501,10 @@ namespace EchoColony
 				GroupChatGameComponent.Instance.RegistingSession(session);																																																						 
                 //session.AddMessage("You:: " + userMessage);
                 StartGroupConversation(userMessage);
-                userMessage           = "";
-                sendRequestedViaEnter = false;
+                userMessage            = "";
+                inputScrollPos         = Vector2.zero;
+                lastInputContentHeight = 0f;
+                sendRequestedViaEnter  = false;
                 GUI.FocusControl(null);
                 scrollPos.y = float.MaxValue;
             }

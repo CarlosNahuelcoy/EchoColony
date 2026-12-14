@@ -21,6 +21,7 @@ namespace EchoColony.Conversations
         }
 
         protected override string ToGameStringFromPOV_Worker(Thing pov, bool forceLog)
+
             => displayText ?? "";
 
         public new string ToGameStringFromPOV(Thing pov, bool forceLog = false)

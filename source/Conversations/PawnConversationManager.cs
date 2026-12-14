@@ -288,8 +288,8 @@ namespace EchoColony.Conversations
                 var manager = ColonistMemoryManager.GetOrCreate();
                 if (manager == null) return;
 
-                // Unir todo el flujo del diálogo
-                string fullDialogue = string.Join(" ", lines.Select(l => l.text));
+                // Unir todo el flujo del diálogo incluyendo quién dice cada frase
+                string fullDialogue = string.Join(" | ", lines.Select(l => $"{l.speaker?.LabelShort ?? "Unknown"}: {l.text}"));
 
                 string cleanText;
 
@@ -300,10 +300,10 @@ namespace EchoColony.Conversations
                 }
                 else
                 {
-                    // Si son 4+ líneas, limitamos a 220 caracteres para registrar
-                    // el inicio y la deriva temática sin sobrecargar la RAM
-                    cleanText = fullDialogue.Length > 220
-                        ? fullDialogue.Substring(0, 217) + "..."
+                    // Si son 3+ líneas, limitamos a 260 caracteres para registrar
+                    // el inicio y la deriva temática (con nombres) sin sobrecargar la RAM
+                    cleanText = fullDialogue.Length > 260
+                        ? fullDialogue.Substring(0, 257) + "..."
                         : fullDialogue;
                 }
 

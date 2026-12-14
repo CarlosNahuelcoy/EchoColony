@@ -232,7 +232,14 @@ namespace EchoColony
             // 5. Conditional output: Bullets if there are complex explanations, single line if simple
             if (hasDetailedNotes)
             {
-                healthStatus.Add("Prosthetics & Body Modifications:\n" + string.Join("\n", formattedItems.Select(item => $"- {item.TrimEnd('.')}.")));
+                if (formattedItems.Count == 1)
+                {
+                    healthStatus.Add($"Prosthetics & Body Modifications: {formattedItems[0].TrimEnd('.')}.");
+                }
+                else
+                {
+                    healthStatus.Add("Prosthetics & Body Modifications:\n" + string.Join("\n", formattedItems.Select(item => $"  - {item.TrimEnd('.')}.")));
+                }
             }
             else
             {
@@ -287,7 +294,14 @@ namespace EchoColony
 
             if (hasDetailedNotes)
             {
-                healthStatus.Add("Implants:\n" + string.Join("\n", formattedItems.Select(item => $"- {item.TrimEnd('.')}.")));
+                if (formattedItems.Count == 1)
+                {
+                    healthStatus.Add($"Implants: {formattedItems[0].TrimEnd('.')}.");
+                }
+                else
+                {
+                    healthStatus.Add("Implants:\n" + string.Join("\n", formattedItems.Select(item => $"  - {item.TrimEnd('.')}.")));
+                }
             }
             else
             {
@@ -302,20 +316,53 @@ namespace EchoColony
         /// <param name="healthStatus"></param>
         public static void AppendAddictionsAndWithdrawals(List<Hediff> hediffs, List<string> healthStatus)
         {
-            var addictions = hediffs.Where(h => h.def?.defName != null && h.def.defName.EndsWith("Addiction")).ToList();
-            var withdrawals = hediffs.Where(h => h.def?.defName != null && h.def.defName.EndsWith("Withdrawal")).ToList();
+            Pawn pawn = hediffs?.FirstOrDefault()?.pawn;
+            AppendAddictionsAndWithdrawals(pawn, hediffs, healthStatus);
+        }
 
-            if (!addictions.Any() && !withdrawals.Any()) return;
+        /// <summary>
+        /// Appends a summary of addictions and chemical dependencies (both genetic and conventional) to the healthStatus list,
+        /// clearly specifying the drug name and whether the pawn's need is satisfied or in active deficiency/withdrawal.
+        /// </summary>
+        public static void AppendAddictionsAndWithdrawals(Pawn pawn, List<Hediff> hediffs, List<string> healthStatus)
+        {
+            var addictions = (hediffs ?? Enumerable.Empty<Hediff>())
+                .Where(h => h.def?.defName != null && h.def.defName.EndsWith("Addiction"))
+                .ToList();
+            var withdrawals = (hediffs ?? Enumerable.Empty<Hediff>())
+                .Where(h => h.def?.defName != null && h.def.defName.EndsWith("Withdrawal"))
+                .ToList();
+
+            // 1. Detect genetic chemical dependencies from pawn health (even if stage 0 / hidden in visible hediffs)
+            var geneticDeps = new List<Hediff_ChemicalDependency>();
+            if (pawn?.health?.hediffSet?.hediffs != null)
+            {
+                geneticDeps = pawn.health.hediffSet.hediffs.OfType<Hediff_ChemicalDependency>().ToList();
+            }
+            else if (hediffs != null)
+            {
+                geneticDeps = hediffs.OfType<Hediff_ChemicalDependency>().ToList();
+            }
+
+            // Also check pawn.genes if Biotech is active (covers cases before hediff initializes or custom mod genes)
+            var geneticDepGenes = (ModsConfig.BiotechActive && pawn?.genes != null)
+                ? pawn.genes.GenesListForReading?.OfType<Gene_ChemicalDependency>().ToList() ?? new List<Gene_ChemicalDependency>()
+                : new List<Gene_ChemicalDependency>();
+
+            if (!addictions.Any() && !withdrawals.Any() && !geneticDeps.Any() && !geneticDepGenes.Any()) return;
 
             string GetCleanDrugName(Hediff h)
             {
-                // A) If it is a native Hediff_Addiction, the chemical substance gives us the exact name.
                 if (h is Hediff_Addiction addComp && addComp.Chemical != null)
                 {
                     return addComp.Chemical.label;
                 }
 
-                // B) Otherwise, we trim the defName from the XML definition (e.g., "AlcoholAddiction" -> "alcohol").
+                if (h is Hediff_ChemicalDependency chemDep && chemDep.chemical != null)
+                {
+                    return chemDep.chemical.label;
+                }
+
                 string defName = h.def.defName;
                 if (defName.EndsWith("Addiction"))
                     return defName.Substring(0, defName.Length - "Addiction".Length).ToLower();
@@ -328,13 +375,56 @@ namespace EchoColony
             var details = new List<string>();
             var processedDrugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            // 1. Process Addictions
+            // A) Process Genetic Chemical Dependencies (Biotech)
+            foreach (var genDep in geneticDeps)
+            {
+                string drugName = genDep.chemical?.label;
+                if (string.IsNullOrEmpty(drugName) && genDep.pawn?.genes != null)
+                {
+                    var matchingGene = genDep.pawn.genes.GenesListForReading?.OfType<Gene_ChemicalDependency>()
+                        .FirstOrDefault(g => g.def?.chemical != null);
+                    if (matchingGene != null) drugName = matchingGene.def.chemical.label;
+                }
+                if (string.IsNullOrEmpty(drugName)) drugName = GetCleanDrugName(genDep);
+
+                processedDrugs.Add(drugName);
+
+                int stageIdx = genDep.CurStageIndex;
+                if (stageIdx >= 2 || genDep.Severity >= 6f)
+                {
+                    details.Add($"Genetically dependent on {drugName} — in deficiency coma (critically starved of {drugName}, near death)");
+                }
+                else if (stageIdx >= 1 || genDep.Severity >= 1f)
+                {
+                    details.Add($"Genetically dependent on {drugName} — currently suffering from deficiency (experiencing intense cravings and physical weakness; needs to consume {drugName} urgently)");
+                }
+                else
+                {
+                    details.Add($"Genetically dependent on {drugName} (currently satisfied, requires regular doses to survive)");
+                }
+            }
+
+            // Fallback for genetic dependencies from genes if Hediff_ChemicalDependency was not present
+            foreach (var geneDep in geneticDepGenes)
+            {
+                string drugName = geneDep.def?.chemical?.label;
+                if (string.IsNullOrEmpty(drugName) && geneDep.def?.defName != null && geneDep.def.defName.StartsWith("ChemicalDependency_"))
+                    drugName = geneDep.def.defName.Substring("ChemicalDependency_".Length).ToLowerInvariant();
+
+                if (!string.IsNullOrEmpty(drugName) && !processedDrugs.Contains(drugName))
+                {
+                    processedDrugs.Add(drugName);
+                    details.Add($"Genetically dependent on {drugName} (currently satisfied, requires regular doses to survive)");
+                }
+            }
+
+            // B) Process Conventional Addictions
             foreach (var add in addictions)
             {
                 string drugName = GetCleanDrugName(add);
+                if (processedDrugs.Contains(drugName)) continue; // Avoid duplicating if already handled via genetics
                 processedDrugs.Add(drugName);
 
-                // Check for active withdrawal by directly comparing the clean names.
                 var withdrawal = withdrawals.FirstOrDefault(w =>
                     GetCleanDrugName(w).Equals(drugName, StringComparison.OrdinalIgnoreCase));
 
@@ -354,7 +444,7 @@ namespace EchoColony
                 }
             }
 
-            // 2. Process orphaned withdrawals (without the main addiction hediff)
+            // C) Process orphaned withdrawals (without main addiction hediff)
             foreach (var wit in withdrawals)
             {
                 string drugName = GetCleanDrugName(wit);
@@ -427,7 +517,14 @@ namespace EchoColony
 
                 if (hasDetailedNotes)
                 {
-                    healthStatus.Add("Acute Illnesses:\n" + string.Join("\n", formattedAcute.Select(d => $"- {d}.")));
+                    if (formattedAcute.Count == 1)
+                    {
+                        healthStatus.Add($"Acute Illnesses: {formattedAcute[0].TrimEnd('.')}.");
+                    }
+                    else
+                    {
+                        healthStatus.Add("Acute Illnesses:\n" + string.Join("\n", formattedAcute.Select(d => $"  - {d.TrimEnd('.')}.")));
+                    }
                 }
                 else
                 {
@@ -465,7 +562,14 @@ namespace EchoColony
 
                 if (hasDetailedNotes)
                 {
-                    healthStatus.Add("Chronic Conditions:\n" + string.Join("\n", formattedChronic.Select(c => $"- {c}.")));
+                    if (formattedChronic.Count == 1)
+                    {
+                        healthStatus.Add($"Chronic Conditions: {formattedChronic[0].TrimEnd('.')}.");
+                    }
+                    else
+                    {
+                        healthStatus.Add("Chronic Conditions:\n" + string.Join("\n", formattedChronic.Select(c => $"  - {c.TrimEnd('.')}.")));
+                    }
                 }
                 else
                 {
@@ -663,9 +767,37 @@ namespace EchoColony
                     if (!string.IsNullOrEmpty(chosen.functionalNote)) finalNote = chosen.functionalNote;
                     if (!string.IsNullOrEmpty(chosen.behavioralDirective)) finalDirective = chosen.behavioralDirective;
                 }
-
-                
             }
+
+            // Chemical dependency dynamic drug replacement:
+            ChemicalDef chemical = null;
+            if (hediff is Hediff_ChemicalDependency chemDep && chemDep.chemical != null)
+                chemical = chemDep.chemical;
+            else if (hediff is Hediff_Addiction addComp && addComp.Chemical != null)
+                chemical = addComp.Chemical;
+            else if (hediff?.pawn?.genes != null)
+            {
+                var chemGene = hediff.pawn.genes.GenesListForReading?.OfType<Gene_ChemicalDependency>()?.FirstOrDefault();
+                if (chemGene?.def?.chemical != null)
+                    chemical = chemGene.def.chemical;
+            }
+
+            if (chemical != null)
+            {
+                string drug = chemical.label;
+                if (!string.IsNullOrEmpty(finalLabel))
+                    finalLabel = finalLabel.Replace("chemical dependency", $"{drug} dependency");
+                if (!string.IsNullOrEmpty(finalNote))
+                    finalNote = finalNote.Replace("a specific drug", drug);
+                if (!string.IsNullOrEmpty(finalDirective))
+                {
+                    finalDirective = finalDirective
+                        .Replace("genetic drug", $"genetic {drug}")
+                        .Replace("the drug your body genetically depends on", drug)
+                        .Replace("your required substance", drug);
+                }
+            }
+
             return (finalLabel, finalNote, finalDirective);
         }
 

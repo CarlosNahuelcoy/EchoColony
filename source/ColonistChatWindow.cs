@@ -16,6 +16,8 @@ namespace EchoColony
     {
         private Pawn pawn;
         private Vector2 scrollPos = Vector2.zero;
+        private Vector2 inputScrollPos = Vector2.zero;
+        private float lastInputContentHeight = 0f;
         private string input = "";
         private List<string> chatLog => ChatGameComponent.Instance.GetChat(pawn);
 
@@ -272,17 +274,17 @@ namespace EchoColony
             }
 
             Rect inputRect = new Rect(0f, inRect.height - 60f, inRect.width - 110f, 50f);
-            GUI.SetNextControlName("ChatInputField");
-
-            if (editingIndex == -1 &&
+            bool shouldFocus = editingIndex == -1 &&
                 (sendRequestedViaEnter || (Event.current.type == EventType.Layout && input.NullOrEmpty())) &&
-                Find.WindowStack.Windows.LastOrDefault() == this)
-            {
-                GUI.FocusControl("ChatInputField");
-            }
+                Find.WindowStack.Windows.LastOrDefault() == this;
 
-            var textStyle = new GUIStyle(GUI.skin.textArea) { fontSize = 14, padding = new RectOffset(6, 6, 6, 6) };
-            input = GUI.TextArea(inputRect, input, PromptTextArea.MaxChatInputLength, textStyle);
+            input = PromptTextArea.DrawScrollableChatInput(
+                inputRect,
+                input,
+                "ChatInputField",
+                ref inputScrollPos,
+                ref lastInputContentHeight,
+                shouldFocus);
 
             Rect sendRect    = new Rect(inRect.width - 100f, inRect.height - 60f, 100f, 30f);
             bool sendClicked = Widgets.ButtonText(sendRect, "EchoColony.SendButton".Translate());
@@ -648,7 +650,7 @@ namespace EchoColony
                 foreach (var result in actionResults)
                     ChatGameComponent.Instance.AddLine(pawn, $"<color=#FFD700>{result}</color>");
 
-            cachedChatLog = null; waitingForResponse = false; input = ""; forceScrollToBottom = true;
+            cachedChatLog = null; waitingForResponse = false; input = ""; inputScrollPos = Vector2.zero; lastInputContentHeight = 0f; forceScrollToBottom = true;
             messageHistory.Add(new GeminiMessage("model", response));
             conversationTurnCount++;
 
