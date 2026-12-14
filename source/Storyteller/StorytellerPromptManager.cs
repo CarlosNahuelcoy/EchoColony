@@ -7,7 +7,9 @@ namespace EchoColony
     /// </summary>
     public static class StorytellerPromptManager
     {
-        private const string STORYTELLER_KEY = "storyteller_custom_prompt";
+        // Stored in PromptStorageComponent.promptsByColonist next to the colonists' prompts,
+        // which are keyed by ThingID. Its orphan cleanup must skip this key (see there).
+        public const string STORYTELLER_KEY = "storyteller_custom_prompt";
         
         // Devuelve el prompt personalizado para el storyteller actual
         public static string GetPrompt()
