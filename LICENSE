@@ -27,6 +27,7 @@ requirements:
    - Must use the exact Game Client ID: "01977e1d-a813-7a50-a401-6be4fabc6b7f"
    - This ID cannot be changed, modified, or substituted
    - This ID must be used for all Player2 API communications
+   - The "player2-game-key" header must stay as "Rimworld-EchoColony"
 
 3. HEALTH CHECK IMPLEMENTATION:
    - Must implement automated health check calls to Player2 API

@@ -26,6 +26,8 @@ namespace EchoColony
     /// </summary>
     public static class Player2AuthManager
     {
+        // Official EchoColony Game Client ID on Player2. Never change it: LICENSE and README
+        // require this exact ID, so if it is ever updated, update them too.
         public const string ClientId   = "01977e1d-a813-7a50-a401-6be4fabc6b7f";
         public const string WebApiBase = "https://api.player2.game/v1";
         public const string LocalBase  = "http://127.0.0.1:4315/v1";
