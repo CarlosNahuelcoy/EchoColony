@@ -113,7 +113,8 @@ If you create **any** derivative work or modification, you **MUST**:
 
 #### 🎯 Player2 Integration (NON-NEGOTIABLE):
 - **Preserve Player2** as an available AI provider option
-- **Use Official Game Client ID**: `019a8368-b00b-72bc-b367-2825079dc6fb`
+- **Use Official Game Client ID**: `01977e1d-a813-7a50-a401-6be4fabc6b7f` (the `ClientId` in `source/player2/Player2AuthManager.cs`)
+- **Keep the Game Key header**: `player2-game-key: Rimworld-EchoColony`
 - **Maintain Health Checks**: Automated 60-second health monitoring when Player2 is active
 - **Keep Authentication**: Preserve Player2's authentication methods
 - **No Removal**: Cannot disable, remove, or break Player2 functionality
@@ -126,7 +127,8 @@ If you create **any** derivative work or modification, you **MUST**:
 #### 💻 Technical Requirements:
 ```csharp
 // Required implementation elements:
-private const string GameClientId = "019a8368-b00b-72bc-b367-2825079dc6fb";
+public const string ClientId = "01977e1d-a813-7a50-a401-6be4fabc6b7f"; // Player2AuthManager
+// "player2-game-key" header: "Rimworld-EchoColony"
 // Health checks every 60 seconds when Player2 is active
 // Player2 must remain in provider options
 ```
