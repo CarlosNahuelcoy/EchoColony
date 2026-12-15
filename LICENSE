@@ -24,7 +24,7 @@ requirements:
    - Player2 cannot be removed, disabled, or made non-functional
 
 2. GAME CLIENT ID REQUIREMENT:
-   - Must use the exact Game Client ID: "019a8368-b00b-72bc-b367-2825079dc6fb"
+   - Must use the exact Game Client ID: "01977e1d-a813-7a50-a401-6be4fabc6b7f"
    - This ID cannot be changed, modified, or substituted
    - This ID must be used for all Player2 API communications
 
