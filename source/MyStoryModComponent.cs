@@ -67,6 +67,7 @@ namespace EchoColony
             GroupMemoryTracker = ColonistMemoryManager.GetGroupMemoryTracker();
 
             Conversations.PawnMonologueManager.OnGameLoaded();
+            Conversations.PawnConversationManager.OnGameLoaded();
             TalesCache.Clear();
 
             // ── SpontaneousMessageTracker ─────────────────────────────────────────

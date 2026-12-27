@@ -49,6 +49,12 @@ namespace EchoColony
 
         public override string SettingsCategory() => "EchoColony";
 
+        internal static void LogDebug(string message)
+        {
+            if (Settings != null && Settings.debugMode)
+                Log.Message($"[EchoColony][Debug] {message}");
+        }
+
         public override void DoSettingsWindowContents(Rect inRect)
         {
             float totalHeight = 4200f;
