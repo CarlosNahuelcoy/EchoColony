@@ -33,7 +33,7 @@ namespace EchoColony
 
             string defName = def.defName ?? "";
 
-            // Excluir discursos de líder / rituales / sermones típicos
+            // Exclude leader speeches / rituals / typical sermons
             if (defName.IndexOf("Speech", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                 defName.IndexOf("Sermon", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                 defName.IndexOf("Ritual", System.StringComparison.OrdinalIgnoreCase) >= 0)
@@ -50,11 +50,11 @@ namespace EchoColony
             Widgets.Label(new Rect(0f, 0f, inRect.width, 32f), "EchoColony.ImportantInteractionsTitle".Translate());
             Text.Font = GameFont.Small;
 
-            // Buscador
+            // Search box
             Rect searchRect = new Rect(0f, 38f, inRect.width - 110f, 28f);
             searchFilter = Widgets.TextField(searchRect, searchFilter);
 
-            // Botón restaurar por defecto
+            // Reset to defaults button
             if (Widgets.ButtonText(new Rect(inRect.width - 102f, 38f, 102f, 28f), "EchoColony.ResetDefaultsBtn".Translate()))
             {
                 MyMod.Settings.importantInteractionDefNames = new HashSet<string>
@@ -65,7 +65,7 @@ namespace EchoColony
                 };
             }
 
-            // Lista filtrada
+            // Filtered list
             var filtered = string.IsNullOrWhiteSpace(searchFilter)
                 ? allDefs
                 : allDefs.Where(d =>

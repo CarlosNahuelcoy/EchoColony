@@ -877,7 +877,7 @@ namespace EchoColony
             list.Gap(8f);
 
             //-- furel - Small Talk memory mode--
-            // Si el envío solo procesa importantes, 'All' en memoria no tiene sentido -> forzar a ImportantOnly
+            // If the processing is restricted to 'important' items only, keeping 'All' in memory makes no sense -> force to 'ImportantOnly'
             bool onlyImportantSpontaneous = Settings.spontaneousInteractionMode == SpontaneousInteractionMode.ImportantOnly;
             if (onlyImportantSpontaneous && Settings.smallTalkMemoryMode == SmallTalkMemoryMode.All)
             {
@@ -919,7 +919,7 @@ namespace EchoColony
             list.Gap(8f);
             //--------------------------------------------------------------------
 
-            // --- 3. Botón para abrir la ventana de selección de InteractionDefs ---
+            // --- 3. Button to open the InteractionDefs selection window ---
             if (list.ButtonText("EchoColony.ConfigureImportantInteractionsBtn".Translate(Settings.importantInteractionDefNames?.Count ?? 0)))
             {
                 Find.WindowStack.Add(new Window_ImportantInteractionsSelector());

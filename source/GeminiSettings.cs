@@ -94,7 +94,7 @@ namespace EchoColony
         //*furel - Spontaneous interaction mode.
         public SpontaneousInteractionMode spontaneousInteractionMode = SpontaneousInteractionMode.FollowRules;
 
-        // Lista de InteractionDef.defName marcados como importantes (independiente del idioma)
+        // List of InteractionDef.defName entries marked as important (language-independent)
         public HashSet<string> importantInteractionDefNames = new HashSet<string>
         {
             "RomanceAttempt",
