@@ -59,7 +59,9 @@ namespace EchoColony.Conversations
         private static string BuildSystemPrompt(int totalLines, string nameA, string nameB)
         {
             string lang = LanguageDatabase.activeLanguage?.FriendlyNameEnglish ?? "English";
-            string langInstruction = lang != "english" ? $"IMPORTANT: Respond in {lang}.\n" : "";
+            string langInstruction = !string.Equals(lang, "English", StringComparison.OrdinalIgnoreCase)
+            ? $"IMPORTANT: Respond in {lang}.\n"
+            : "";
 
             return
                 $"You are an AI roleplay generator creating natural, spontaneous dialogue between two RimWorld colonists.\n" +
@@ -81,7 +83,7 @@ namespace EchoColony.Conversations
                 $"1. The section 'VERIFIED COLONY HISTORY' is the ONLY permitted source for historical facts/events.\n" +
                 $"2. Never reference technology, structures, items, animals, or events NOT mentioned in context or history.\n" +
                 $"3. If history is missing, colonists talk ONLY about current actions, immediate surroundings, weather, or feelings.\n" +
-                $"4. Immersion is priority: A short, grounded exchange is infinitely better than an invented lore fact."+
+                $"4. Immersion is priority: A short, grounded exchange is infinitely better than an invented lore fact.\n"+
 				"5. Ambient Noise Constraint: Weather, time of day, and location are strictly PASSIVE BACKGROUND.\n" +
 				"   Never make weather the main topic of conversation unless the primary trigger event specifically demands it " +
 				"   or it poses an immediate life-threatening hazard (e.g., Extreme Heatwave / Toxic Fallout).\n";	
@@ -166,8 +168,8 @@ namespace EchoColony.Conversations
 
             if (!string.IsNullOrWhiteSpace(logText))
             {
-                sb.AppendLine($"Trigger Event: {logText}");
-                sb.AppendLine("Focus: The dialogue must flow directly from this specific event.");
+                sb.AppendLine($"Trigger Event (JUST HAPPENED RIGHT NOW): {logText}");
+                sb.AppendLine("Focus: React to this as an immediate, fresh moment - The dialogue must flow directly from this specific event.");
             }
             else if (def != null)
             {
@@ -353,11 +355,16 @@ namespace EchoColony.Conversations
             sb.AppendLine($"Mood: {GetMoodDesc(mood)} ({mood:P0})");
 
             var topThoughts = pawn.needs?.mood?.thoughts?.memories?.Memories?
-                .Where(t => t != null && System.Math.Abs(t.MoodOffset()) > 3f)
-                .OrderByDescending(t => System.Math.Abs(t.MoodOffset()))
-                .Take(3).ToList();
+            .Where(t => t != null && System.Math.Abs(t.MoodOffset()) > 3f)
+            .OrderByDescending(t => System.Math.Abs(t.MoodOffset()))
+            .Take(3).ToList();
+
             if (topThoughts != null && topThoughts.Any())
-                sb.AppendLine($"Feelings: {string.Join(", ", topThoughts.Select(t => t.LabelCap))}");
+            {
+                var formattedThoughts = topThoughts.Select(t =>
+                    t.age < 300 ? $"{t.LabelCap} (just now)" : t.LabelCap.ToString());
+                sb.AppendLine($"Feelings: {string.Join(", ", formattedThoughts)}");
+            }
 
             if (IsGrieving(pawn))
                 sb.AppendLine("Grieving: Recently lost someone from the colony.");
@@ -531,7 +538,11 @@ namespace EchoColony.Conversations
             var initGeneral = new List<RawInteraction>(MaxGeneralInteractionsToday);
             var recGeneral = new List<RawInteraction>(MaxGeneralInteractionsToday);
 
-            // 2 y 3. Recorrido inverso (de más reciente a más antigua) con interrupción temprana
+            var seenDirectKeys = new HashSet<string>(StringComparer.Ordinal);
+            var seenInitGeneralKeys = new HashSet<string>(StringComparer.Ordinal);
+            var seenRecGeneralKeys = new HashSet<string>(StringComparer.Ordinal);
+
+            // 2. Interacciones del iniciador (de más reciente a más antigua)
             if (initInteractions != null)
             {
                 for (int i = initInteractions.Count - 1; i >= 0; i--)
@@ -539,15 +550,22 @@ namespace EchoColony.Conversations
                     var interaction = initInteractions[i];
                     if (interaction == null || string.IsNullOrWhiteSpace(interaction.text)) continue;
 
+                    string key = NormalizeInteractionKey(interaction.text);
+                    if (string.IsNullOrEmpty(key)) continue;
+
                     if (IsDirectInteractionWith(interaction, recName))
                     {
-                        if (directInteractions.Count < MaxDirectInteractionsToday)
+                        if (directInteractions.Count < MaxDirectInteractionsToday && seenDirectKeys.Add(key))
                             directInteractions.Add(interaction);
                     }
                     else
                     {
-                        if (initGeneral.Count < MaxGeneralInteractionsToday)
+                        if (initGeneral.Count < MaxGeneralInteractionsToday &&
+                            !seenDirectKeys.Contains(key) &&
+                            seenInitGeneralKeys.Add(key))
+                        {
                             initGeneral.Add(interaction);
+                        }
                     }
 
                     if (directInteractions.Count >= MaxDirectInteractionsToday && initGeneral.Count >= MaxGeneralInteractionsToday)
@@ -555,6 +573,7 @@ namespace EchoColony.Conversations
                 }
             }
 
+            // 3. Interacciones del receptor (de más reciente a más antigua)
             if (recInteractions != null)
             {
                 for (int i = recInteractions.Count - 1; i >= 0; i--)
@@ -562,15 +581,22 @@ namespace EchoColony.Conversations
                     var interaction = recInteractions[i];
                     if (interaction == null || string.IsNullOrWhiteSpace(interaction.text)) continue;
 
+                    string key = NormalizeInteractionKey(interaction.text);
+                    if (string.IsNullOrEmpty(key)) continue;
+
                     if (IsDirectInteractionWith(interaction, initName))
                     {
-                        if (directInteractions.Count < MaxDirectInteractionsToday && !directInteractions.Contains(interaction))
+                        if (directInteractions.Count < MaxDirectInteractionsToday && seenDirectKeys.Add(key))
                             directInteractions.Add(interaction);
                     }
                     else
                     {
-                        if (recGeneral.Count < MaxGeneralInteractionsToday)
+                        if (recGeneral.Count < MaxGeneralInteractionsToday &&
+                            !seenDirectKeys.Contains(key) &&
+                            seenRecGeneralKeys.Add(key))
+                        {
                             recGeneral.Add(interaction);
+                        }
                     }
 
                     if (directInteractions.Count >= MaxDirectInteractionsToday && recGeneral.Count >= MaxGeneralInteractionsToday)
@@ -661,7 +687,8 @@ namespace EchoColony.Conversations
                     var interaction = directInteractions[i];
                     if (!string.IsNullOrWhiteSpace(interaction.text))
                     {
-                        sb.AppendLine($"- {interaction.ToPromptFormat()}");
+                        string label = !string.IsNullOrWhiteSpace(interaction.interactionLabel)? $"[{interaction.interactionLabel}] ": "";
+                        sb.AppendLine($"- {label}{interaction.text}");
                     }
                 }
                 sb.AppendLine();
@@ -723,7 +750,7 @@ namespace EchoColony.Conversations
             if (!lines.Any()) return "";
 
             var sb = new StringBuilder();
-            sb.AppendLine("=== RECENT RECENT LOGGED EVENTS ===");
+            sb.AppendLine("=== RECENT LOGGED EVENTS ===");
             foreach (var line in lines) sb.AppendLine(line);
             return sb.ToString();
         }
@@ -995,6 +1022,15 @@ namespace EchoColony.Conversations
                 return string.Join("\n", recent.Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
             }
             catch { return null; }
+        }
+
+        private static string NormalizeInteractionKey(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+            string cleaned = ColorTagRegex.Replace(text, "");
+            cleaned = CleanXmlTags(cleaned);
+            return string.Join(" ", cleaned.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+                .ToLowerInvariant();
         }
 
         private static string GetTimeDesc(int hour)
