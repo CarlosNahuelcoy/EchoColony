@@ -90,14 +90,34 @@ namespace EchoColony
             if (currentDayInteractions == null || !currentDayInteractions.Any())
                 return string.Empty;
 
-            var sb = new StringBuilder();
+            var valid = currentDayInteractions
+                .Where(i => i != null && !string.IsNullOrWhiteSpace(i.text))
+                .ToList();
 
-            foreach (var interaction in currentDayInteractions)
+            if (valid.Count == 0)
+                return string.Empty;
+
+            // Puntuación: mayor valor = más prioridad en el resumen diario
+            int GetPriority(RawInteraction i)
             {
-                if (interaction != null && !string.IsNullOrWhiteSpace(interaction.text))
-                {
-                    sb.AppendLine($"- {interaction.ToPromptFormat()}");
-                }
+                if (i.type == InteractionType.Player) return 100;
+                if (i.type == InteractionType.Event) return 90;
+                if (i.type == InteractionType.Group) return 80;
+                if (i.type == InteractionType.SmallTalk) return i.isImportant ? 70 : 10;
+                return 0;
+            }
+
+            // Orden estable por prioridad descendente (dentro del mismo nivel conserva el orden cronológico)
+            var ordered = valid
+                .Select((interaction, index) => new { interaction, index, priority = GetPriority(interaction) })
+                .OrderByDescending(x => x.priority)
+                .ThenBy(x => x.index)
+                .Select(x => x.interaction);
+
+            var sb = new StringBuilder();
+            foreach (var interaction in ordered)
+            {
+                sb.AppendLine($"- {interaction.ToPromptFormat()}");
             }
 
             return sb.ToString().TrimEnd();
@@ -612,7 +632,7 @@ namespace EchoColony
             currentDayInteractions.Add(new RawInteraction(InteractionType.Group, text, participantsList));
         }
 
-        public void RecordSmallTalkInteraction(string text, string otherColonistName)
+        public void RecordSmallTalkInteraction(string text, string otherColonistName, bool isImportant = false, string interactionLabel = "")
         {
             if (string.IsNullOrWhiteSpace(text)) return;
 
@@ -620,7 +640,8 @@ namespace EchoColony
             if (!string.IsNullOrWhiteSpace(otherColonistName))
                 participants.Add(otherColonistName);
 
-            currentDayInteractions.Add(new RawInteraction(InteractionType.SmallTalk, text, participants));
+            currentDayInteractions.Add(
+                new RawInteraction(InteractionType.SmallTalk, text, participants, isImportant, interactionLabel));
         }
 
         /// <summary>
@@ -720,15 +741,19 @@ namespace EchoColony
         public InteractionType type;
         public string text;
         public List<string> participants = new List<string>();
+        public bool isImportant = false;
+        public string interactionLabel = "";
 
         // Constructor sin parámetros necesario para Scribe
         public RawInteraction() { }
 
-        public RawInteraction(InteractionType type, string text, List<string> participants = null)
+        public RawInteraction(InteractionType type, string text, List<string> participants = null, bool isImportant = false, string interactionLabel = "")
         {
             this.type = type;
             this.text = text;
             this.participants = participants ?? new List<string>();
+            this.isImportant = isImportant;
+            this.interactionLabel = interactionLabel;
         }
 
         public void ExposeData()
@@ -736,6 +761,8 @@ namespace EchoColony
             Scribe_Values.Look(ref type, "type");
             Scribe_Values.Look(ref text, "text");
             Scribe_Collections.Look(ref participants, "participants", LookMode.Value);
+            Scribe_Values.Look(ref isImportant, "isImportant", false);
+            Scribe_Values.Look(ref interactionLabel, "interactionLabel", "");
         }
 
         /// <summary>
@@ -751,16 +778,16 @@ namespace EchoColony
 
                 case InteractionType.Player:
                     return $"[Player Conversation]: {text}";
-                
+
                 case InteractionType.SmallTalk:
                     string targetPawn = participants.FirstOrDefault() ?? "another colonist";
-                    return $"[Conversation with {targetPawn}]: {text}";
+                    string label = !string.IsNullOrWhiteSpace(interactionLabel) ? interactionLabel : "Conversation";
+                    return $"[{label} with {targetPawn}]: {text}";
 
                 case InteractionType.Event:
                 default:
                     return text;
             }
         }
-
     }
 }

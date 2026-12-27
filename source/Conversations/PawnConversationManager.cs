@@ -276,8 +276,11 @@ namespace EchoColony.Conversations
             foreach (var (speaker, text) in lines)
                 ConversationChatLogFeeder.PushLine(speaker, text);
 
-            // Write memory note back into EchoColony's memory system
-            WriteConversationMemory(initiator, recipient, lines);
+            bool isImportant = interactionDef != null &&
+                    MyMod.Settings.importantInteractionDefNames != null &&
+                    MyMod.Settings.importantInteractionDefNames.Contains(interactionDef.defName);
+
+            WriteConversationMemory(initiator, recipient, lines, isImportant, interactionDef);
             } // end try
             finally { _inProgress.Remove(pairKey); }
         }
@@ -434,8 +437,29 @@ namespace EchoColony.Conversations
         /// so future player chats and storyteller entries know it happened.
         /// </summary>
         private static void WriteConversationMemory(
-            Pawn initiator, Pawn recipient, List<(Pawn speaker, string text)> lines)
+            Pawn initiator, Pawn recipient, List<(Pawn speaker, string text)> lines, bool isImportant, InteractionDef interactionDef)
         {
+            var settings = MyMod.Settings;
+            if (settings == null) return;
+
+            // Regla maestra: si los mensajes espontáneos están en ImportantOnly, anulamos All
+            var effectiveMode = (settings.spontaneousInteractionMode == SpontaneousInteractionMode.ImportantOnly &&
+                                 settings.smallTalkMemoryMode == SmallTalkMemoryMode.All)
+                ? SmallTalkMemoryMode.ImportantOnly
+                : settings.smallTalkMemoryMode;
+
+            if (effectiveMode == SmallTalkMemoryMode.None)
+            {
+                MyMod.LogDebug($"Memory skipped (SmallTalkMemoryMode=None) for {initiator?.LabelShort} and {recipient?.LabelShort}");
+                return;
+            }
+
+            if (effectiveMode == SmallTalkMemoryMode.ImportantOnly && !isImportant)
+            {
+                MyMod.LogDebug($"Memory skipped (ImportantOnly, not important) for {initiator?.LabelShort} and {recipient?.LabelShort}");
+                return;
+            }
+
             try
             {
                 if (lines == null || lines.Count == 0) return;
@@ -447,24 +471,19 @@ namespace EchoColony.Conversations
                 // Unir todo el flujo del diálogo incluyendo quién dice cada frase
                 string fullDialogue = string.Join(" | ", lines.Select(l => $"{l.speaker?.LabelShort ?? "Unknown"}: {l.text}"));
 
-                string cleanText;
+                // Si son 2 líneas o menos, se guarda entero; si son 3+, limitamos a 260 caracteres
+                string cleanText = (lines.Count <= 2 || fullDialogue.Length <= 260)
+                    ? fullDialogue
+                    : fullDialogue.Substring(0, 257) + "...";
 
-                // Si son 2 líneas o menos, se guarda entero sin riesgo de corte
-                if (lines.Count <= 2)
-                {
-                    cleanText = fullDialogue;
-                }
-                else
-                {
-                    // Si son 3+ líneas, limitamos a 260 caracteres para registrar
-                    // el inicio y la deriva temática (con nombres) sin sobrecargar la RAM
-                    cleanText = fullDialogue.Length > 260
-                        ? fullDialogue.Substring(0, 257) + "..."
-                        : fullDialogue;
-                }
+                string interactionLabel = interactionDef != null
+                ? (!string.IsNullOrWhiteSpace(interactionDef.label) ? interactionDef.LabelCap.ToString() : interactionDef.defName)
+                : "";
 
-                manager.GetTrackerFor(initiator)?.RecordSmallTalkInteraction(cleanText, recipient.LabelShort);
-                manager.GetTrackerFor(recipient)?.RecordSmallTalkInteraction(cleanText, initiator.LabelShort);
+                manager.GetTrackerFor(initiator)?.RecordSmallTalkInteraction(cleanText, recipient.LabelShort, isImportant, interactionLabel);
+                manager.GetTrackerFor(recipient)?.RecordSmallTalkInteraction(cleanText, initiator.LabelShort, isImportant, interactionLabel);
+
+                MyMod.LogDebug($"Memory saved (mode={effectiveMode}, important={isImportant}) for {initiator?.LabelShort} and {recipient?.LabelShort}");
             }
             catch (Exception ex)
             {
