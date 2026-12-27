@@ -36,6 +36,21 @@ namespace EchoColony
         All
     }
 
+    //*furel - Small Talk memory mode.
+    public enum SmallTalkMemoryMode
+    {
+        None,
+        ImportantOnly,
+        All
+    }
+
+    //*furel - Spontaneous messages mode.
+    public enum SpontaneousInteractionMode
+    {
+        FollowRules,    // Follow all the rules (X-hour cooldown, repeating the same conversation partner, etc.)
+        ImportantOnly   // Only send the important interactions (bypassing the rules so that a record is created).
+    }
+
     public class GeminiModelPreferences : IExposable
     {
         public string preferredFastModel     = "";
@@ -72,6 +87,26 @@ namespace EchoColony
         public string             localModelEndpoint = "http://localhost:11434/api/generate";
         public string             localModelName     = "llama3.2:latest";
         public LocalModelProvider localModelProvider = LocalModelProvider.LMStudio;
+
+        // *furel - Small Talk memory mode.
+        public SmallTalkMemoryMode smallTalkMemoryMode = SmallTalkMemoryMode.ImportantOnly;
+        //---------------------------------------------------------------------------
+        //*furel - Spontaneous interaction mode.
+        public SpontaneousInteractionMode spontaneousInteractionMode = SpontaneousInteractionMode.FollowRules;
+
+        // List of InteractionDef.defName entries marked as important (language-independent)
+        public HashSet<string> importantInteractionDefNames = new HashSet<string>
+        {
+            "RomanceAttempt",
+            "MarriageProposal",
+            "Breakup",
+            "Insult",
+            "Slight",
+            "DeepTalk",
+            "RecruitAttempt",
+            "ConvertIdeoAttempt"
+        };
+
 
         public string openRouterEndpoint = "https://openrouter.ai/api/v1/chat/completions";
         public string openRouterApiKey   = "";
@@ -307,6 +342,28 @@ namespace EchoColony
             Scribe_Values.Look(ref chatLogH,         "chatLogH",         0f);
             Scribe_Values.Look(ref chatLogHotkey,    "chatLogHotkey",    KeyCode.None);
             Scribe_Values.Look(ref chatLogLargeFont, "chatLogLargeFont", false);
+
+            //*furel - Small Talk memory mode.
+            Scribe_Values.Look(ref smallTalkMemoryMode, "smallTalkMemoryMode", SmallTalkMemoryMode.ImportantOnly);
+
+            Scribe_Values.Look(ref smallTalkMemoryMode, "smallTalkMemoryMode", SmallTalkMemoryMode.ImportantOnly);
+            Scribe_Values.Look(ref spontaneousInteractionMode, "spontaneousInteractionMode", SpontaneousInteractionMode.FollowRules);
+            Scribe_Collections.Look(ref importantInteractionDefNames, "importantInteractionDefNames", LookMode.Value);
+            //*furel - Spontaneous interaction mode.
+            if (Scribe.mode == LoadSaveMode.PostLoadInit && importantInteractionDefNames == null)
+            {
+                importantInteractionDefNames = new HashSet<string>
+                {
+                    "RomanceAttempt",
+                    "MarriageProposal",
+                    "Breakup",
+                    "Insult",
+                    "Slight",
+                    "DeepTalk",
+                    "RecruitAttempt",
+                    "ConvertIdeoAttempt"
+                };
+            }
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit && string.IsNullOrEmpty(selectedModel))
             {

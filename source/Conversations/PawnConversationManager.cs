@@ -1,10 +1,11 @@
+using RimWorld;
+using SimpleJSON;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using RimWorld;
+using UnityEngine;
 using Verse;
-using SimpleJSON;
 
 namespace EchoColony.Conversations
 {
@@ -32,6 +33,39 @@ namespace EchoColony.Conversations
             return string.CompareOrdinal(idA, idB) <= 0 ? idA + "|" + idB : idB + "|" + idA;
         }
 
+        private struct PendingConversation
+        {
+            public Pawn Initiator;
+            public Pawn Recipient;
+            public InteractionDef InteractionDef;
+            public bool IsImportant;
+            public string PairKey;
+        }
+
+        private static readonly Queue<PendingConversation> _pendingQueue = new Queue<PendingConversation>();
+        private static readonly HashSet<string> _queuedPairKeys = new HashSet<string>();
+        private static bool _dispatchLoopRunning = false;
+        private static float _nextAllowedSendTime = 0f;
+
+        private const int MaxConcurrentRequests = 3;
+        private const float MinSendSpacingSeconds = 2.0f; // Delay escalonado entre llamadas HTTP
+        private const int MaxQueueSize = 15;              // Tope de seguridad ante avalanchas de eventos
+
+        public static void OnGameLoaded()
+        {
+            _pendingQueue.Clear();
+            _queuedPairKeys.Clear();
+            _inProgress.Clear();
+            _dispatchLoopRunning = false;
+            _nextAllowedSendTime = 0f;
+        }
+
+        private static bool CanStartNewRequestNow()
+        {
+            return _inProgress.Count < MaxConcurrentRequests &&
+                   Time.realtimeSinceStartup >= _nextAllowedSendTime;
+        }
+
         // ── Entry point ───────────────────────────────────────────────────────────
 
         public static void TryStartConversation(Pawn initiator, Pawn recipient, InteractionDef interactionDef)
@@ -44,26 +78,148 @@ namespace EchoColony.Conversations
             if (!initiator.Spawned || !recipient.Spawned) return;
             if (initiator.Map != recipient.Map) return;
             if (initiator.Position.DistanceTo(recipient.Position) > MaxConversationDistance) return;
-            if (!ConversationCooldownTracker.CanConverse(initiator, recipient)) return;
+
+            var settings = MyMod.Settings;
+            bool isImportant = interactionDef != null &&
+                               settings.importantInteractionDefNames != null &&
+                               settings.importantInteractionDefNames.Contains(interactionDef.defName);
+
+            // ── Filtro de modo de envío ───────────────────────────────────────────
+            if (settings.spontaneousInteractionMode == SpontaneousInteractionMode.ImportantOnly)
+            {
+                // Solo enviar las marcadas como importantes
+                if (!isImportant) return;
+                // Las importantes se envían siempre (saltamos CanConverse)
+            }
+            else
+            {
+                // Comportamiento actual: seguir todas las reglas de cooldown
+                if (!isImportant && !ConversationCooldownTracker.CanConverse(initiator, recipient)) return;
+            }
 
             // Per-pawn eligibility (guests, prisoners, slaves filters)
-            var settings = MyMod.Settings;
             if (!settings.IsPawnEligibleForConversation(initiator)) return;
             if (!settings.IsPawnEligibleForConversation(recipient)) return;
 
             // ── Guard: skip if this pair already has a conversation in flight ─────
             string pairKey = PairKey(initiator, recipient);
-            if (!MyMod.Settings.conversationAllowSimultaneous && _inProgress.Contains(pairKey)) return;
-            _inProgress.Add(pairKey);
+            bool pairInFlight = _inProgress.Contains(pairKey);
 
-            // ── Record cooldown immediately (prevents double-firing) ──────────────
-            ConversationCooldownTracker.RecordConversation(initiator, recipient);
+            MyMod.LogDebug($"Conv filter mode={settings.spontaneousInteractionMode}, def={interactionDef?.defName ?? "null"}, important={isImportant}, pair={pairKey}");
 
-            // ── Run async via MyStoryModComponent (same as every other coroutine in the mod) ──
-            MyStoryModComponent.Instance?.StartCoroutine(GenerateConversationCoroutine(initiator, recipient, interactionDef));
+            // ── Reglas de simultaneidad y envío escalonado ────────────────────────
+            if (!settings.conversationAllowSimultaneous && pairInFlight)
+            {
+                // Si simultáneo está desactivado y la pareja ya está en curso:
+                // - Irrelevante -> ignorar
+                if (!isImportant) {
+                    MyMod.LogDebug($"Skipped conv (ImportantOnly={settings.spontaneousInteractionMode == SpontaneousInteractionMode.ImportantOnly}, pairInFlight={pairInFlight}, important={isImportant}) pair={pairKey}");
+                    return; }
+
+                // - Importante -> encolar para cuando termine la actual
+                EnqueuePending(initiator, recipient, interactionDef, true, pairKey);
+                MyMod.LogDebug($"Enqueued important conversation for pair {pairKey} (already in progress)");
+                return;
+            }
+
+            if (!CanStartNewRequestNow())
+            {
+                EnqueuePending(initiator, recipient, interactionDef, isImportant, pairKey);
+                MyMod.LogDebug($"Enqueued conversation for pair {pairKey} (max concurrent or spacing)");
+                return;
+            }
+
+            StartConversationNow(initiator, recipient, interactionDef, pairKey);
         }
 
         // ── Coroutine ─────────────────────────────────────────────────────────────
+        private static void EnqueuePending(Pawn initiator, Pawn recipient, InteractionDef interactionDef, bool isImportant, string pairKey)
+        {
+            if (_queuedPairKeys.Contains(pairKey) && !isImportant) return;
+            if (_pendingQueue.Count >= MaxQueueSize && !isImportant) return;
+
+            _queuedPairKeys.Add(pairKey);
+            _pendingQueue.Enqueue(new PendingConversation
+            {
+                Initiator = initiator,
+                Recipient = recipient,
+                InteractionDef = interactionDef,
+                IsImportant = isImportant,
+                PairKey = pairKey
+            });
+
+            MyMod.LogDebug($"Queued conv pair={pairKey}, important={isImportant}, queueSize={_pendingQueue.Count}, inFlight={_inProgress.Count}");
+
+            EnsureDispatchLoop();
+        }
+
+        private static void EnsureDispatchLoop()
+        {
+            if (_dispatchLoopRunning) return;
+            var host = MyStoryModComponent.Instance;
+            if (host == null) return;
+            host.StartCoroutine(DispatchQueueCoroutine());
+        }
+
+        private static System.Collections.IEnumerator DispatchQueueCoroutine()
+        {
+            _dispatchLoopRunning = true;
+            try
+            {
+                while (_pendingQueue.Count > 0)
+                {
+                    // Esperar si ya hay 3 en vuelo o si no ha pasado el micro-escalonado
+                    while (!CanStartNewRequestNow())
+                    {
+                        yield return new UnityEngine.WaitForSecondsRealtime(0.25f);
+                    }
+
+                    if (_pendingQueue.Count == 0) break;
+
+                    var item = _pendingQueue.Dequeue();
+                    _queuedPairKeys.Remove(item.PairKey);
+
+                    // Revalidar que siguen vivos y en el mapa
+                    if (item.Initiator == null || item.Recipient == null ||
+                        item.Initiator.Dead || item.Recipient.Dead ||
+                        !item.Initiator.Spawned || !item.Recipient.Spawned)
+                    {
+                        continue;
+                    }
+
+                    // Si simultáneo está desactivado y la pareja sigue en curso:
+                    if (!MyMod.Settings.conversationAllowSimultaneous && _inProgress.Contains(item.PairKey))
+                    {
+                        if (item.IsImportant)
+                        {
+                            _queuedPairKeys.Add(item.PairKey);
+                            _pendingQueue.Enqueue(item);
+                            MyMod.LogDebug($"Re-queued busy important conv pair={item.PairKey}, queueSize={_pendingQueue.Count}");
+                            yield return new UnityEngine.WaitForSecondsRealtime(0.5f);
+                        }
+                        continue;
+                    }
+
+                    StartConversationNow(item.Initiator, item.Recipient, item.InteractionDef, item.PairKey);
+                    yield return new UnityEngine.WaitForSecondsRealtime(MinSendSpacingSeconds);
+                }
+            }
+            finally
+            {
+                _dispatchLoopRunning = false;
+            }
+        }
+
+        private static void StartConversationNow(Pawn initiator, Pawn recipient, InteractionDef interactionDef, string pairKey)
+        {
+            _inProgress.Add(pairKey);
+            _nextAllowedSendTime = Time.realtimeSinceStartup + MinSendSpacingSeconds;
+
+            ConversationCooldownTracker.RecordConversation(initiator, recipient);
+            MyStoryModComponent.Instance?.StartCoroutine(
+                GenerateConversationCoroutine(initiator, recipient, interactionDef));
+            MyMod.LogDebug($"Dispatching conv pair={pairKey}, def={interactionDef?.defName ?? "null"}, inFlight={_inProgress.Count}/{MaxConcurrentRequests}");
+        }
 
         private static IEnumerator GenerateConversationCoroutine(
             Pawn initiator, Pawn recipient, InteractionDef interactionDef)
@@ -75,7 +231,7 @@ namespace EchoColony.Conversations
 
             // Build prompt
             var promptResult = PawnConversationPromptBuilder.Build(initiator, recipient, interactionDef, linesPerPawn);
-            if (!promptResult.HasValue) { _inProgress.Remove(pairKey); yield break; }
+            if (!promptResult.HasValue) yield break;
 
             ConversationPromptResult promptData = promptResult.Value;
             string fullPrompt = $"{promptData.SystemPrompt}\n\n{promptData.UserPrompt}";
@@ -120,8 +276,11 @@ namespace EchoColony.Conversations
             foreach (var (speaker, text) in lines)
                 ConversationChatLogFeeder.PushLine(speaker, text);
 
-            // Write memory note back into EchoColony's memory system
-            WriteConversationMemory(initiator, recipient, lines);
+            bool isImportant = interactionDef != null &&
+                    MyMod.Settings.importantInteractionDefNames != null &&
+                    MyMod.Settings.importantInteractionDefNames.Contains(interactionDef.defName);
+
+            WriteConversationMemory(initiator, recipient, lines, isImportant, interactionDef);
             } // end try
             finally { _inProgress.Remove(pairKey); }
         }
@@ -278,8 +437,29 @@ namespace EchoColony.Conversations
         /// so future player chats and storyteller entries know it happened.
         /// </summary>
         private static void WriteConversationMemory(
-            Pawn initiator, Pawn recipient, List<(Pawn speaker, string text)> lines)
+            Pawn initiator, Pawn recipient, List<(Pawn speaker, string text)> lines, bool isImportant, InteractionDef interactionDef)
         {
+            var settings = MyMod.Settings;
+            if (settings == null) return;
+
+            // Regla maestra: si los mensajes espontáneos están en ImportantOnly, anulamos All
+            var effectiveMode = (settings.spontaneousInteractionMode == SpontaneousInteractionMode.ImportantOnly &&
+                                 settings.smallTalkMemoryMode == SmallTalkMemoryMode.All)
+                ? SmallTalkMemoryMode.ImportantOnly
+                : settings.smallTalkMemoryMode;
+
+            if (effectiveMode == SmallTalkMemoryMode.None)
+            {
+                MyMod.LogDebug($"Memory skipped (SmallTalkMemoryMode=None) for {initiator?.LabelShort} and {recipient?.LabelShort}");
+                return;
+            }
+
+            if (effectiveMode == SmallTalkMemoryMode.ImportantOnly && !isImportant)
+            {
+                MyMod.LogDebug($"Memory skipped (ImportantOnly, not important) for {initiator?.LabelShort} and {recipient?.LabelShort}");
+                return;
+            }
+
             try
             {
                 if (lines == null || lines.Count == 0) return;
@@ -291,24 +471,19 @@ namespace EchoColony.Conversations
                 // Unir todo el flujo del diálogo incluyendo quién dice cada frase
                 string fullDialogue = string.Join(" | ", lines.Select(l => $"{l.speaker?.LabelShort ?? "Unknown"}: {l.text}"));
 
-                string cleanText;
+                // Si son 2 líneas o menos, se guarda entero; si son 3+, limitamos a 260 caracteres
+                string cleanText = (lines.Count <= 2 || fullDialogue.Length <= 260)
+                    ? fullDialogue
+                    : fullDialogue.Substring(0, 257) + "...";
 
-                // Si son 2 líneas o menos, se guarda entero sin riesgo de corte
-                if (lines.Count <= 2)
-                {
-                    cleanText = fullDialogue;
-                }
-                else
-                {
-                    // Si son 3+ líneas, limitamos a 260 caracteres para registrar
-                    // el inicio y la deriva temática (con nombres) sin sobrecargar la RAM
-                    cleanText = fullDialogue.Length > 260
-                        ? fullDialogue.Substring(0, 257) + "..."
-                        : fullDialogue;
-                }
+                string interactionLabel = interactionDef != null
+                ? (!string.IsNullOrWhiteSpace(interactionDef.label) ? interactionDef.LabelCap.ToString() : interactionDef.defName)
+                : "";
 
-                manager.GetTrackerFor(initiator)?.RecordSmallTalkInteraction(cleanText, recipient.LabelShort);
-                manager.GetTrackerFor(recipient)?.RecordSmallTalkInteraction(cleanText, initiator.LabelShort);
+                manager.GetTrackerFor(initiator)?.RecordSmallTalkInteraction(cleanText, recipient.LabelShort, isImportant, interactionLabel);
+                manager.GetTrackerFor(recipient)?.RecordSmallTalkInteraction(cleanText, initiator.LabelShort, isImportant, interactionLabel);
+
+                MyMod.LogDebug($"Memory saved (mode={effectiveMode}, important={isImportant}) for {initiator?.LabelShort} and {recipient?.LabelShort}");
             }
             catch (Exception ex)
             {

@@ -49,6 +49,12 @@ namespace EchoColony
 
         public override string SettingsCategory() => "EchoColony";
 
+        internal static void LogDebug(string message)
+        {
+            if (Settings != null && Settings.debugMode)
+                Log.Message($"[EchoColony][Debug] {message}");
+        }
+
         public override void DoSettingsWindowContents(Rect inRect)
         {
             float totalHeight = 4200f;
@@ -797,6 +803,27 @@ namespace EchoColony
 
             list.Gap(6f);
 
+            // --- 2. Filtro de envío para mensajes entre colonos ---
+            list.Label("EchoColony.ConvSpontaneousFilterLabel".Translate(), tooltip: "EchoColony.ConvSpontaneousFilterTooltip".Translate());
+            Rect spontFilterRect = list.GetRect(28f);
+            float halfW = (spontFilterRect.width - 6f) / 2f;
+            DrawTwoWayToggle(
+                spontFilterRect,
+                halfW,
+                Settings.spontaneousInteractionMode,
+                v => Settings.spontaneousInteractionMode = v,
+                SpontaneousInteractionMode.FollowRules, "EchoColony.ConvSpontaneousFilterRules".Translate(),
+                SpontaneousInteractionMode.ImportantOnly, "EchoColony.ConvSpontaneousFilterImportantOnly".Translate());
+
+            list.Gap(2f);
+            GUI.color = Color.gray;
+            string spontFilterHint = Settings.spontaneousInteractionMode == SpontaneousInteractionMode.FollowRules
+                ? "EchoColony.ConvSpontaneousFilterHintRules".Translate()
+                : "EchoColony.ConvSpontaneousFilterHintImportantOnly".Translate();
+            list.Label(spontFilterHint);
+            GUI.color = Color.white;
+            list.Gap(6f);
+            //----------------------------------------------------------
             list.Label("EchoColony.ConvLinesLabel".Translate(Settings.conversationLinesPerPawn, Settings.conversationLinesPerPawn * 2), tooltip: "EchoColony.ConvLinesTooltip".Translate());
             Settings.conversationLinesPerPawn = Mathf.RoundToInt(list.Slider(Settings.conversationLinesPerPawn, 1f, 3f));
             list.Gap(2f);
@@ -849,6 +876,56 @@ namespace EchoColony
             GUI.color = Color.white;
             list.Gap(8f);
 
+            //-- furel - Small Talk memory mode--
+            // If the processing is restricted to 'important' items only, keeping 'All' in memory makes no sense -> force to 'ImportantOnly'
+            bool onlyImportantSpontaneous = Settings.spontaneousInteractionMode == SpontaneousInteractionMode.ImportantOnly;
+            if (onlyImportantSpontaneous && Settings.smallTalkMemoryMode == SmallTalkMemoryMode.All)
+            {
+                Settings.smallTalkMemoryMode = SmallTalkMemoryMode.ImportantOnly;
+            }
+
+            list.Label("EchoColony.ConvSmallTalkMemoryLabel".Translate(), tooltip: "EchoColony.ConvSmallTalkMemoryTooltip".Translate());
+            Rect smallTalkMemRect = list.GetRect(28f);
+
+            DrawThreeWayToggle(
+                smallTalkMemRect,
+                Settings.smallTalkMemoryMode,
+                v => Settings.smallTalkMemoryMode = v,
+                SmallTalkMemoryMode.None, "EchoColony.ConvSmallTalkMemoryNone".Translate(),
+                SmallTalkMemoryMode.ImportantOnly, "EchoColony.ConvSmallTalkMemoryImportantOnly".Translate(),
+                SmallTalkMemoryMode.All, "EchoColony.ConvSmallTalkMemoryAll".Translate(),
+                disableThird: onlyImportantSpontaneous);
+
+            list.Gap(2f);
+            GUI.color = Color.gray;
+            string smallTalkMemHint;
+            switch (Settings.smallTalkMemoryMode)
+            {
+                case SmallTalkMemoryMode.None:
+                    smallTalkMemHint = "EchoColony.ConvSmallTalkMemoryHintNone".Translate();
+                    break;
+                case SmallTalkMemoryMode.ImportantOnly:
+                    smallTalkMemHint = "EchoColony.ConvSmallTalkMemoryHintImportantOnly".Translate();
+                    break;
+                case SmallTalkMemoryMode.All:
+                    smallTalkMemHint = "EchoColony.ConvSmallTalkMemoryHintAll".Translate();
+                    break;
+                default:
+                    smallTalkMemHint = "";
+                    break;
+            }
+            list.Label(smallTalkMemHint);
+            GUI.color = Color.white;
+            list.Gap(8f);
+            //--------------------------------------------------------------------
+
+            // --- 3. Button to open the InteractionDefs selection window ---
+            if (list.ButtonText("EchoColony.ConfigureImportantInteractionsBtn".Translate(Settings.importantInteractionDefNames?.Count ?? 0)))
+            {
+                Find.WindowStack.Add(new Window_ImportantInteractionsSelector());
+            }
+            list.Gap(8f);
+            //-----------------------------------------------------------------
             list.Label("EchoColony.ConvFiltersLabel".Translate());
             list.CheckboxLabeled("EchoColony.ConvIncludePrisoners".Translate(), ref Settings.conversationIncludePrisoners, "EchoColony.ConvIncludePrisonersTooltip".Translate());
             list.CheckboxLabeled("EchoColony.ConvIncludeSlaves".Translate(),    ref Settings.conversationIncludeSlaves,    "EchoColony.ConvIncludeSlavesTooltip".Translate());
@@ -979,14 +1056,45 @@ namespace EchoColony
         // SHARED HELPERS
         // ═══════════════════════════════════════════════════════════════
 
+        private static void DrawTwoWayToggle<T>(Rect rect, float halfWidth, T current, Action<T> onSelect,
+        T valA, string labelA, T valB, string labelB)
+        {
+            Rect rectA = new Rect(rect.x, rect.y, halfWidth, rect.height);
+            Rect rectB = new Rect(rect.x + halfWidth + 6f, rect.y, halfWidth, rect.height);
+
+            bool isA = EqualityComparer<T>.Default.Equals(current, valA);
+            bool isB = EqualityComparer<T>.Default.Equals(current, valB);
+
+            Color prev = GUI.color;
+            GUI.color = isA ? new Color(0.6f, 0.9f, 0.6f) : Color.white;
+            if (Widgets.ButtonText(rectA, labelA)) onSelect(valA);
+
+            GUI.color = isB ? new Color(0.6f, 0.9f, 0.6f) : Color.white;
+            if (Widgets.ButtonText(rectB, labelB)) onSelect(valB);
+
+            GUI.color = prev;
+        }
+
         private static void DrawThreeWayToggle<T>(Rect rect, T current, Action<T> setter,
-            T valA, string labelA, T valB, string labelB, T valC, string labelC)
+            T valA, string labelA, T valB, string labelB, T valC, string labelC, bool disableThird = false)
         {
             float w = rect.width / 3f;
             T cA = valA; T cB = valB; T cC = valC;
             DrawToggleButton(new Rect(rect.x,          rect.y, w - 2f, rect.height), labelA, current.Equals(valA), () => setter(cA));
             DrawToggleButton(new Rect(rect.x + w,      rect.y, w - 2f, rect.height), labelB, current.Equals(valB), () => setter(cB));
+            bool prevEnabled = GUI.enabled;
+            Color prevColor = GUI.color;
+            if (disableThird)
+            {
+                GUI.enabled = false;
+                GUI.color = new Color(prevColor.r, prevColor.g, prevColor.b, 0.4f);
+            }
             DrawToggleButton(new Rect(rect.x + w * 2f, rect.y, w - 2f, rect.height), labelC, current.Equals(valC), () => setter(cC));
+            if (disableThird)
+            {
+                GUI.enabled = prevEnabled;
+                GUI.color = prevColor;
+            }
         }
 
         private static void DrawToggleButton(Rect rect, string label, bool active, Action onClick)
