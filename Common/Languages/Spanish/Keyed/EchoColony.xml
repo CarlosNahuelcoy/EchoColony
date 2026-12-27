@@ -661,4 +661,33 @@ Las memorias se generan automáticamente durante las conversaciones y ayudan al 
   <EchoColony.Appearance_MissingEye>sin un ojo</EchoColony.Appearance_MissingEye>
   <EchoColony.Appearance_BlindBothMissing>ciego/a (sin ojos)</EchoColony.Appearance_BlindBothMissing>
   <EchoColony.Appearance_MissingPart>sin {0}</EchoColony.Appearance_MissingPart>
+  
+	<EchoColony.ConvSmallTalkMemoryLabel>Charlas cotidianas en la memoria diaria</EchoColony.ConvSmallTalkMemoryLabel>
+	<EchoColony.ConvSmallTalkMemoryTooltip>Controla qué interacciones sociales del juego base o mods se incluyen al construir la memoria diaria de un colono.</EchoColony.ConvSmallTalkMemoryTooltip>
+	<EchoColony.ConvSmallTalkMemoryNone>Ninguna</EchoColony.ConvSmallTalkMemoryNone>
+	<EchoColony.ConvSmallTalkMemoryImportantOnly>Solo importantes</EchoColony.ConvSmallTalkMemoryImportantOnly>
+	<EchoColony.ConvSmallTalkMemoryAll>Todas</EchoColony.ConvSmallTalkMemoryAll>
+	<EchoColony.ConvSmallTalkMemoryHintNone>No se añadirán charlas cotidianas entre colonos a las memorias diarias.</EchoColony.ConvSmallTalkMemoryHintNone>
+	<EchoColony.ConvSmallTalkMemoryHintImportantOnly>Solo se guardarán las interacciones marcadas como importantes (romance, rupturas, insultos, etc.).</EchoColony.ConvSmallTalkMemoryHintImportantOnly>
+	<EchoColony.ConvSmallTalkMemoryHintAll>Se guardarán todas las interacciones, dando prioridad a las importantes.</EchoColony.ConvSmallTalkMemoryHintAll>
+	<EchoColony.ConvSmallTalkMemoryLabel>Charlas cotidianas en la memoria diaria</EchoColony.ConvSmallTalkMemoryLabel>
+	<EchoColony.ConvSmallTalkMemoryTooltip>Controla qué interacciones sociales del juego base o mods se incluyen al construir la memoria diaria de un colono.</EchoColony.ConvSmallTalkMemoryTooltip>
+	<EchoColony.ConvSmallTalkMemoryNone>Ninguna</EchoColony.ConvSmallTalkMemoryNone>
+	<EchoColony.ConvSmallTalkMemoryImportantOnly>Solo importantes</EchoColony.ConvSmallTalkMemoryImportantOnly>
+	<EchoColony.ConvSmallTalkMemoryAll>Todas</EchoColony.ConvSmallTalkMemoryAll>
+	<EchoColony.ConvSmallTalkMemoryHintNone>No se añadirán charlas cotidianas entre colonos a las memorias diarias.</EchoColony.ConvSmallTalkMemoryHintNone>
+	<EchoColony.ConvSmallTalkMemoryHintImportantOnly>Solo se guardarán en la memoria diaria las interacciones marcadas como importantes.</EchoColony.ConvSmallTalkMemoryHintImportantOnly>
+	<EchoColony.ConvSmallTalkMemoryHintAll>Se guardarán todas las interacciones, dando prioridad a las importantes.</EchoColony.ConvSmallTalkMemoryHintAll>
+
+	<EchoColony.ConvSpontaneousFilterLabel>Filtro de mensajes entre colonos</EchoColony.ConvSpontaneousFilterLabel>
+	<EchoColony.ConvSpontaneousFilterTooltip>Controla si los mensajes espontáneos entre colonos siguen las reglas de frecuencia/repetición o si solo se envían en interacciones importantes.</EchoColony.ConvSpontaneousFilterTooltip>
+	<EchoColony.ConvSpontaneousFilterRules>Todas (según reglas)</EchoColony.ConvSpontaneousFilterRules>
+	<EchoColony.ConvSpontaneousFilterImportantOnly>Solo importantes (enviar siempre)</EchoColony.ConvSpontaneousFilterImportantOnly>
+	<EchoColony.ConvSpontaneousFilterHintRules>Envía interacciones siguiendo tus reglas de tiempo entre mensajes y repetición de interlocutores.</EchoColony.ConvSpontaneousFilterHintRules>
+	<EchoColony.ConvSpontaneousFilterHintImportantOnly>Solo envía las interacciones importantes, ignorando el tiempo de espera y la repetición para que siempre queden registradas.</EchoColony.ConvSpontaneousFilterHintImportantOnly>
+
+	<EchoColony.ConfigureImportantInteractionsBtn>Configurar interacciones importantes ({0})</EchoColony.ConfigureImportantInteractionsBtn>
+	<EchoColony.ImportantInteractionsTitle>Seleccionar interacciones importantes</EchoColony.ImportantInteractionsTitle>
+	<EchoColony.ResetDefaultsBtn>Restaurar</EchoColony.ResetDefaultsBtn>
+
 </LanguageData>

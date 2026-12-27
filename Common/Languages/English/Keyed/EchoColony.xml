@@ -673,4 +673,33 @@ Memories are automatically generated during conversations and help the colonist 
   <EchoColony.Appearance_MissingEye>missing an eye</EchoColony.Appearance_MissingEye>
   <EchoColony.Appearance_BlindBothMissing>blind (both eyes missing)</EchoColony.Appearance_BlindBothMissing>
   <EchoColony.Appearance_MissingPart>missing {0}</EchoColony.Appearance_MissingPart>
+  
+	<EchoColony.ConvSmallTalkMemoryLabel>Small talk in daily memory</EchoColony.ConvSmallTalkMemoryLabel>
+	<EchoColony.ConvSmallTalkMemoryTooltip>Controls which vanilla/modded social interactions are included when building a colonist's daily memory.</EchoColony.ConvSmallTalkMemoryTooltip>
+	<EchoColony.ConvSmallTalkMemoryNone>None</EchoColony.ConvSmallTalkMemoryNone>
+	<EchoColony.ConvSmallTalkMemoryImportantOnly>Important only</EchoColony.ConvSmallTalkMemoryImportantOnly>
+	<EchoColony.ConvSmallTalkMemoryAll>All</EchoColony.ConvSmallTalkMemoryAll>
+	<EchoColony.ConvSmallTalkMemoryHintNone>Social chatter between colonists will not be added to daily memories.</EchoColony.ConvSmallTalkMemoryHintNone>
+	<EchoColony.ConvSmallTalkMemoryHintImportantOnly>Only interactions marked as important (romance, breakups, insults, etc.) will be recorded.</EchoColony.ConvSmallTalkMemoryHintImportantOnly>
+	<EchoColony.ConvSmallTalkMemoryHintAll>All interactions are recorded, prioritizing important ones.</EchoColony.ConvSmallTalkMemoryHintAll>
+	<EchoColony.ConvSmallTalkMemoryLabel>Small talk in daily memory</EchoColony.ConvSmallTalkMemoryLabel>
+	<EchoColony.ConvSmallTalkMemoryTooltip>Controls which vanilla/modded social interactions are included when building a colonist's daily memory.</EchoColony.ConvSmallTalkMemoryTooltip>
+	<EchoColony.ConvSmallTalkMemoryNone>None</EchoColony.ConvSmallTalkMemoryNone>
+	<EchoColony.ConvSmallTalkMemoryImportantOnly>Important only</EchoColony.ConvSmallTalkMemoryImportantOnly>
+	<EchoColony.ConvSmallTalkMemoryAll>All</EchoColony.ConvSmallTalkMemoryAll>
+	<EchoColony.ConvSmallTalkMemoryHintNone>Social chatter between colonists will not be added to daily memories.</EchoColony.ConvSmallTalkMemoryHintNone>
+	<EchoColony.ConvSmallTalkMemoryHintImportantOnly>Only interactions marked as important will be recorded in daily memories.</EchoColony.ConvSmallTalkMemoryHintImportantOnly>
+	<EchoColony.ConvSmallTalkMemoryHintAll>All interactions are recorded, prioritizing important ones.</EchoColony.ConvSmallTalkMemoryHintAll>
+
+	<EchoColony.ConvSpontaneousFilterLabel>Colonist-to-colonist message filter</EchoColony.ConvSpontaneousFilterLabel>
+	<EchoColony.ConvSpontaneousFilterTooltip>Controls whether spontaneous messages between colonists obey cooldown/repeat rules or only fire for important interactions.</EchoColony.ConvSpontaneousFilterTooltip>
+	<EchoColony.ConvSpontaneousFilterRules>All (follow rules)</EchoColony.ConvSpontaneousFilterRules>
+	<EchoColony.ConvSpontaneousFilterImportantOnly>Important only (always send)</EchoColony.ConvSpontaneousFilterImportantOnly>
+	<EchoColony.ConvSpontaneousFilterHintRules>Sends interactions according to your cooldown, repeat-partner, and frequency settings.</EchoColony.ConvSpontaneousFilterHintRules>
+	<EchoColony.ConvSpontaneousFilterHintImportantOnly>Only sends important interactions, bypassing cooldown and repeat rules so they are always recorded.</EchoColony.ConvSpontaneousFilterHintImportantOnly>
+
+	<EchoColony.ConfigureImportantInteractionsBtn>Configure important interactions ({0})</EchoColony.ConfigureImportantInteractionsBtn>
+	<EchoColony.ImportantInteractionsTitle>Select Important Interactions</EchoColony.ImportantInteractionsTitle>
+	<EchoColony.ResetDefaultsBtn>Reset defaults</EchoColony.ResetDefaultsBtn>
+  
 </LanguageData>
